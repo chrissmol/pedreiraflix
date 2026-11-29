@@ -1,3 +1,4 @@
+import { useScreenBeat } from '../lib/telas'
 import type Hls from 'hls.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -91,6 +92,7 @@ export default function MosaicPage() {
 
   const max = connections?.max ?? 4
   const filled = slots.filter(Boolean).length
+  useScreenBeat(filled)
   const overLimit = connections ? filled > connections.max : false
 
   return (

@@ -11,6 +11,10 @@ import {
   liveOpenedRecently,
   markLiveOpen,
   refusedMessage,
+  SCREEN_FULL_MAX_RETRIES,
+  SCREEN_FULL_NOTE,
+  SCREEN_LIMIT_MESSAGE,
+  SCREEN_STALE_MESSAGE,
   SCREEN_RELEASE_NOTE,
   SCREEN_RELEASE_RETRY_MS,
 } from './videoPlayerUtils'
@@ -52,6 +56,8 @@ interface Params {
   setIsMuted: Setter<boolean>
   setRetryToken: Setter<number>
 }
+
+let fullRetries = { src: '', n: 0 }
 
 export function useVideoSource({
   videoRef,
@@ -129,8 +135,14 @@ export function useVideoSource({
     // Recusa (403) logo depois de abrir canais ao vivo: o provedor ainda segura essas telas. Explica e tenta de novo.
     function refused(msg: string) {
       if (cancelled) return
-      if (!liveOpenedRecently()) return setError(msg)
-      setError(msg + SCREEN_RELEASE_NOTE)
+      // Provedor confirmou as telas cheias (mesmo sem canal aberto aqui: outra aba, reabertura do app, conexao que ainda nao
+      // expirou la): espera e tenta de novo, no maximo SCREEN_FULL_MAX_RETRIES vezes por titulo, em vez de erro seco.
+      const full = msg.startsWith(SCREEN_LIMIT_MESSAGE) || msg.startsWith(SCREEN_STALE_MESSAGE)
+      if (full && fullRetries.src !== src) fullRetries = { src, n: 0 }
+      const waiting = liveOpenedRecently() || (full && fullRetries.n < SCREEN_FULL_MAX_RETRIES)
+      if (!waiting) return setError(msg)
+      if (full) fullRetries.n++
+      setError(msg + (full && !liveOpenedRecently() ? SCREEN_FULL_NOTE : SCREEN_RELEASE_NOTE))
       setTimeout(() => !cancelled && setRetryToken((t) => t + 1), SCREEN_RELEASE_RETRY_MS)
     }
     let networkRetries = 0

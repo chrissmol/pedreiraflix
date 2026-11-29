@@ -64,6 +64,10 @@ export const CUE_BG_BY_SUBTITLE_BACKGROUND = {
 export const SCREEN_LIMIT_MESSAGE =
   'O provedor recusou: sua conta já está tocando em outro aparelho. Feche lá (ou espere alguns minutos) e tente de novo.'
 
+// O provedor segura conexoes antigas por alguns minutos; o app sabe (/api/telas) que nao ha outro player tocando.
+export const SCREEN_STALE_MESSAGE =
+  'O provedor ainda está segurando conexões antigas desta conta (nenhuma tela sua está tocando). Elas expiram sozinhas em poucos minutos.'
+
 // 403 sem o provedor confirmar as telas cheias (09/10: era a Cloudflare barrando IP puro, "error code: 1003").
 export const REFUSED_MESSAGE =
   'O provedor recusou este vídeo (HTTP 403). Tente outro canal ou volte a tentar em alguns minutos.'
@@ -122,8 +126,12 @@ export const markLiveOpen = () => void (lastLiveOpen = Date.now())
 export const liveOpenedRecently = () => Date.now() - lastLiveOpen < SCREEN_RELEASE_MS
 export const SCREEN_RELEASE_NOTE = ' Você abriu canais ao vivo há pouco e o provedor ainda não liberou a tela: tentando de novo sozinho.'
 
+export const SCREEN_FULL_MAX_RETRIES = 10
+export const SCREEN_FULL_NOTE = ' O provedor ainda conta telas em uso nesta conta (as conexões antigas expiram sozinhas): tentando de novo sozinho.'
+
 export async function refusedMessage(fallback = REFUSED_MESSAGE): Promise<string> {
   if (useAuthStore.getState().credentials?.type !== 'xtream') return fallback
   await refreshSession()
-  return connectionStatus(useAuthStore.getState().user)?.full ? SCREEN_LIMIT_MESSAGE : fallback
+  const st = connectionStatus(useAuthStore.getState().user)
+  return st?.full ? SCREEN_LIMIT_MESSAGE : st?.providerFull ? SCREEN_STALE_MESSAGE : fallback
 }

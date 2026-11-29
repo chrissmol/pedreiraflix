@@ -9,6 +9,7 @@
 import { junto } from './junto.js'
 import { f1Next } from './f1.js'
 import { d1Store, parear } from './pareamento.js'
+import { d1Store as telasStore, telas } from './telas.js'
 import { molTv } from './moltv.js'
 import { openSession, panelBase, proxiedRef, sealSession, targetFor } from './streamSession.js'
 
@@ -371,6 +372,7 @@ async function feedback(request, env) {
 // faz de servidor+usuario+senha: aqui nunca chega login nenhum, e sem o login nao da para adivinhar a chave.
 // O app junta os dados (ultimo vence) e manda o resultado inteiro; isto so guarda e devolve.
 let syncTable
+const telasStores = new WeakMap()
 const pareamentoStores = new WeakMap() // por banco D1: a tabela e criada uma vez por isolate
 async function sync(request, env) {
   const key = request.headers.get('x-sync-key') || ''
@@ -935,6 +937,11 @@ export default {
     if (url.pathname === '/api/sync' && (request.method === 'GET' || request.method === 'PUT')) {
       if (isRateLimited(ip, 'sync', 30, 10_000)) return withSecurityHeaders(new Response(null, { status: 429 }))
       return withSecurityHeaders(await sync(request, env))
+    }
+    if (url.pathname === '/api/telas' && (request.method === 'GET' || request.method === 'POST')) {
+      if (isRateLimited(ip, 'telas', 60, 10_000)) return withSecurityHeaders(new Response(null, { status: 429 }))
+      if (!env.SYNC) return withSecurityHeaders(new Response('storage not configured', { status: 503 }))
+      return withSecurityHeaders(await telas(request, telasStores.get(env.SYNC) ?? telasStores.set(env.SYNC, telasStore(env.SYNC)).get(env.SYNC)))
     }
     if (url.pathname === '/api/grupo' && (request.method === 'GET' || request.method === 'POST')) {
       // Apertado de proposito: e o unico lugar onde alguem poderia tentar adivinhar o codigo.

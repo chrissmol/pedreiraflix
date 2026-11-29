@@ -9,7 +9,7 @@ import type { ProviderCredentials } from '../types'
 // Perfis, favoritos, progresso, canais e buscas recentes iguais em todos os aparelhos da mesma conta (/api/sync, D1 no Worker). A chave e um hash
 // de servidor+usuario+senha: o Worker nao ve a senha e so quem tem o login le os dados. Playlist de arquivo nao
 // tem segredo nenhum, entao fica so no aparelho.
-async function syncKey(creds: ProviderCredentials): Promise<string | null> {
+export async function syncKey(creds: ProviderCredentials): Promise<string | null> {
   const secret = creds.type === 'xtream' ? `${accountId(creds)}|${creds.password}` : creds.source === 'url' ? accountId(creds) : null
   if (!secret || !crypto.subtle) return null
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))

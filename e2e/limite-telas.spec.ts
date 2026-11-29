@@ -3,6 +3,8 @@ import { seedSession } from './helpers'
 
 // O provedor diz quantas telas estao em uso no login (sem action); so assim o app culpa o limite.
 async function telasCheias(page: Page) {
+  // Outro aparelho do app esta tocando de verdade (senao o app sabe que e so conexao antiga do provedor).
+  await page.route('**/api/telas', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { n: 2 } }) : route.fallback()))
   await page.route(/\/api\/xtream(?!.*action=)/, async (route) => {
     const res = await route.fetch()
     const data = await res.json()
@@ -47,4 +49,17 @@ test('canal recusado (403) com telas livres nao culpa o limite de telas', async 
   await page.goto('/watch/live/101?name=Canal%20Not%C3%ADcias%2024h')
   await expect(page.getByText(/O provedor recusou este vídeo \(HTTP 403\)/)).toBeVisible()
   await expect(page.getByText(LIMIT)).toHaveCount(0)
+})
+
+// Chris (29/11): "3 telas em uso" sem ninguem assistindo. As conexoes antigas expiram sozinhas no provedor; com as telas
+// cheias confirmadas o filme tenta de novo sozinho (sem canal aberto aqui) e toca quando o provedor libera.
+test('filme recusado com telas cheias tenta de novo sozinho e toca quando libera', async ({ page }) => {
+  await telasCheias(page)
+  let pedidos = 0
+  await page.route(/\/api\/stream\?.*%2Fmovie%2F/, (route) => (++pedidos <= 2 ? route.fulfill({ status: 403, body: 'forbidden' }) : route.fallback()))
+  await seedSession(page)
+  await page.goto('/watch/movie/1?ext=mp4&name=Filme%20Explosivo')
+  await expect(page.getByText(/tentando de novo sozinho/)).toBeVisible()
+  await expect(page.getByText(/tentando de novo sozinho/)).toHaveCount(0, { timeout: 40000 })
+  await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.5, null, { timeout: 15000 })
 })

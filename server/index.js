@@ -5,6 +5,7 @@ import express from 'express'
 import { f1Next } from '../worker/f1.js'
 import { molTv } from '../worker/moltv.js'
 import { memoryStore, parear } from '../worker/pareamento.js'
+import { memoryStore as telasMemory, telas } from '../worker/telas.js'
 import { openSession, panelBase, proxiedRef, sealSession, targetFor } from '../worker/streamSession.js'
 
 const app = express()
@@ -315,6 +316,12 @@ app.all(['/api/parear', '/api/parear/*path'], express.json({ limit: '16kb' }), a
   if (isRateLimited(req.ip, 'parear', 120, 60_000)) return res.status(429).end()
   const text = req.method === 'POST' ? JSON.stringify(req.body ?? {}) : undefined
   const out = await parear(new Request(`http://local${req.originalUrl}`, { method: req.method, body: text }), new URL(`http://local${req.originalUrl}`), pareamentos, true)
+  res.status(out.status).set('content-type', out.headers.get('content-type') || 'text/plain').send(await out.text())
+})
+
+const telasRows = telasMemory()
+app.all('/api/telas', express.text({ type: '*/*', limit: '1kb' }), async (req, res) => {
+  const out = await telas(new Request('http://local/api/telas', { method: req.method, headers: { 'x-sync-key': String(req.headers['x-sync-key'] ?? '') }, body: req.method === 'POST' ? req.body : undefined }), telasRows)
   res.status(out.status).set('content-type', out.headers.get('content-type') || 'text/plain').send(await out.text())
 })
 

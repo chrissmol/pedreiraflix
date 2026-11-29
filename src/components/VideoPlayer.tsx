@@ -1,3 +1,4 @@
+import { useScreenBeat } from '../lib/telas'
 import type Hls from 'hls.js'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useAirPlay } from '../hooks/useAirPlay'
@@ -171,6 +172,7 @@ export default function VideoPlayer({
 
 
 
+  useScreenBeat(src ? 1 : 0)
   useVideoSource({
     videoRef, hlsRef, src, isHls, isLive, autoPlay, startAt, nativeHls, fastLive, retryToken, savedVolume, onProgress, onEnded,
     setVolumePrefs, setError, setBuffering, setLevels, setCurrentLevel, setUsingHlsJs, setAutoPickedHeight, setAudioTracks,
