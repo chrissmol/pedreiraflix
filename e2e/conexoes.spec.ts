@@ -50,6 +50,8 @@ test('limite cheio avisa, e abrir o menu atualiza o numero', async ({ page }) =>
 // Chris (29/11): "3 telas em uso" sem nenhuma tela dele tocando. O provedor demora a soltar conexao antiga; o app sabe
 // que nenhum player dele esta tocando e nao mostra 3 em uso nem "limite cheio".
 test('provedor conta telas antigas mas o app nao tem nenhuma tocando: nao mostra telas em uso', async ({ page }) => {
+  // Fixo em 0: o servidor de teste e compartilhado e guarda por 90 s os sinais dos players de testes anteriores.
+  await page.route('**/api/telas', (route) => route.fulfill({ json: { n: 0 } }))
   await page.route(/\/api\/xtream\?(?!.*action=)/, async (route) => {
     const res = await route.fetch()
     const json = await res.json()
