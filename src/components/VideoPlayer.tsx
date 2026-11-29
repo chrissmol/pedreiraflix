@@ -172,7 +172,7 @@ export default function VideoPlayer({
 
 
 
-  useScreenBeat(src ? 1 : 0)
+  useScreenBeat(src.includes('/api/') ? 1 : 0) // arquivo baixado nao usa conexao do provedor
   useVideoSource({
     videoRef, hlsRef, src, isHls, isLive, autoPlay, startAt, nativeHls, fastLive, retryToken, savedVolume, onProgress, onEnded,
     setVolumePrefs, setError, setBuffering, setLevels, setCurrentLevel, setUsingHlsJs, setAutoPickedHeight, setAudioTracks,
