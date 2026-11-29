@@ -51,8 +51,9 @@ export function useVideoPlayerKeys({
         closeMenu()
         return
       }
-      // Na TV a barra de progresso tambem e um <input>, mas as setas nela sao do player (abaixo), nao do navegador.
-      if ((focused instanceof HTMLInputElement && !(isTv && focused.type === 'range')) || focused instanceof HTMLTextAreaElement) {
+      // A barra de progresso tambem e um <input>, mas as setas nela sao do player (abaixo), nao do navegador: o passo nativo
+      // do range e 1 s. Na TV isso vale para qualquer range.
+      if ((focused instanceof HTMLInputElement && !(focused.type === 'range' && (isTv || focused.getAttribute('aria-label') === 'Progresso'))) || focused instanceof HTMLTextAreaElement) {
         return
       }
       // Botoes de midia e de canal do controle (Fire TV, Samsung, LG). Antes do bloco da TV: valem com qualquer foco.
@@ -117,11 +118,13 @@ export function useVideoPlayerKeys({
         // No ao vivo nao ha o que pular: esquerda/direita abrem a lista de canais (como o TiviMate).
         case 'ArrowLeft':
           if (isLive && onShowChannels) return onShowChannels()
+          e.preventDefault()
           if (!isLive) video.currentTime = Math.max(0, video.currentTime - 10)
           wakeControls()
           break
         case 'ArrowRight':
           if (isLive && onShowChannels) return onShowChannels()
+          e.preventDefault()
           if (!isLive) video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10)
           wakeControls()
           break
