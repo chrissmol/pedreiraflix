@@ -6,6 +6,7 @@ import { useLibraryStore } from '../store/library'
 import { useProfilesStore } from '../store/profiles'
 import type { ProviderCredentials, UserInfo, XtreamCredentials } from '../types'
 import { XtreamClient } from './xtream'
+import { ownScreens, refreshOwnScreens } from './telas'
 
 export function normalizeCredentials(creds: XtreamCredentials): XtreamCredentials {
   let baseUrl = creds.baseUrl.trim().replace(/\/+$/, '')
@@ -63,14 +64,17 @@ export function accountWarning(user: UserInfo): string | null {
     : null
 }
 
-/** Telas em uso na conta, para o menu mostrar quando o limite do provedor esta cheio. null quando o provedor nao
- * informa um limite (ou nao e Xtream: o login por M3U inventa 1 de 1, que nao quer dizer nada). */
-export function connectionStatus(user: UserInfo | null): { active: number; max: number; full: boolean } | null {
+/** Telas em uso na conta, para o menu. O numero do provedor (active_cons) demora a soltar conexao antiga; quando o app
+ * sabe quantas telas ELE tem tocando (ownScreens) e o provedor conta mais, mostra o do app e `stale` diz quantas o
+ * provedor ainda segura (de app antigo/outro programa ou conexao a expirar). null quando o provedor nao informa um
+ * limite (ou nao e Xtream: o login por M3U inventa 1 de 1, que nao quer dizer nada). */
+export function connectionStatus(user: UserInfo | null, own: number | null = ownScreens()): { active: number; max: number; full: boolean; stale: number; providerFull: boolean } | null {
   if (!user) return null
-  const active = Number(user.activeConnections)
+  const provider = Number(user.activeConnections)
   const max = Number(user.maxConnections)
-  if (!Number.isFinite(active) || !Number.isFinite(max) || max <= 0) return null
-  return { active, max, full: active >= max }
+  if (!Number.isFinite(provider) || !Number.isFinite(max) || max <= 0) return null
+  const active = own != null && own < provider ? own : provider
+  return { active, max, full: active >= max, stale: provider - active, providerFull: provider >= max }
 }
 
 /** Quanto falta para a assinatura do provedor vencer, para o menu da conta. exp_date vem do login do Xtream em
@@ -230,7 +234,7 @@ export async function refreshSession(minIntervalMs = 0): Promise<void> {
   if (Date.now() - lastRefreshAt < minIntervalMs) return
   lastRefreshAt = Date.now()
   try {
-    const { user, server } = await new XtreamClient(credentials).login()
+    const [{ user, server }] = await Promise.all([new XtreamClient(credentials).login(), refreshOwnScreens()])
     if (useAuthStore.getState().credentials !== credentials) return
     setSession(credentials, user, server, accountWarning(user))
   } catch {

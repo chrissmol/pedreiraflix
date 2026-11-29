@@ -320,8 +320,10 @@ export default function TopNav() {
                       <span className={`h-2 w-2 shrink-0 rounded-full ${connections.full ? 'bg-live' : 'bg-done'}`} />
                       Telas em uso: {connections.active} de {connections.max}
                     </p>
-                    <p className={connections.full ? 'mt-0.5' : 'sr-only'}>
-                      {connections.full
+                    <p className={connections.full || connections.stale > 0 ? 'mt-0.5' : 'sr-only'}>
+                      {connections.stale > 0 && !connections.full
+                        ? `O provedor ainda conta ${connections.stale} a mais: conexões antigas, que expiram sozinhas em alguns minutos.`
+                        : connections.full
                         ? 'Limite cheio: o provedor vai recusar novos vídeos. Feche em outro aparelho ou espere uns minutos.'
                         : 'Inclui este aparelho se estiver tocando.'}
                     </p>
