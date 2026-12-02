@@ -308,7 +308,7 @@ function Cartao({ titulo, ajuda, acao, children, aberto, onToggle }: { titulo: s
   return (
     <section className="mb-3 max-w-3xl rounded-2xl border border-outline-soft bg-surface-low">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-        <button type="button" aria-expanded={aberto} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+        <button type="button" aria-expanded={aberto} onClick={onToggle} className="-my-1 flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
           <h3 className="text-label-md text-white">{titulo}</h3>
           <Seta aberto={aberto} />
         </button>
