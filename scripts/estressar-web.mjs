@@ -144,8 +144,9 @@ try {
         await page.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase('pedreiraflix-cache'); q.onsuccess = q.onerror = q.onblocked = r }))
       }
       await page.goto(BASE + rota)
+      // Na TV o login e a tela de pareamento (formulario so depois de "Digitar usuario"), por isso h1/h2.
       // A busca do topo e um form escondido no celular: sem o filtro, o first() pegava ela e nunca ficava visivel.
-      await page.locator('#main-content, video, form').filter({ visible: true }).first().waitFor({ timeout: 20_000 })
+      await page.locator('#main-content, video, form, h1, h2').filter({ visible: true }).first().waitFor({ timeout: 20_000 })
       await sleep(2500)
       // "Carregando" ainda na tela depois de 20s+ de espera e problema, nao paciencia.
       if (await page.getByText(/^Carregando/).first().isVisible().catch(() => false)) visual.push(`[${aparelho}/${nome}] ainda "Carregando..." depois da espera`)
