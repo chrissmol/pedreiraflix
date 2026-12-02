@@ -194,12 +194,16 @@ async function xtream(request, url) {
 // 520-530: erros da Cloudflare na frente do provedor (origem fora do ar, DNS da origem falhando).
 const RETRY_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530])
 const UPSTREAM_ATTEMPTS = 3
+// Medido em 02/12 (canal popular, ESPN SD): a lista do canal ficou 20 s sem resposta nenhuma. Esperar 15 s por
+// tentativa (45 s no total) deixava o player parado em silencio; 8 s corta a espera e a proxima tentativa abre
+// conexao nova, que costuma pegar.
+const UPSTREAM_TIMEOUT_MS = 8_000
 
 async function fetchUpstream(target, request) {
   let lastError
   for (let attempt = 0; attempt < UPSTREAM_ATTEMPTS; attempt++) {
     const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 15_000)
+    const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS)
     try {
       const res = await fetchFollowing(target, {
         headers: request.headers.has('range')
@@ -245,7 +249,8 @@ async function stream(request, url, env) {
     up = await fetchUpstream(target, request)
   } catch (e) {
     const timedOut = e.name === 'AbortError'
-    return new Response(timedOut ? 'upstream timed out' : 'upstream fetch failed', { status: timedOut ? 504 : 502 })
+    // x-upstream-status: prova de que o provedor nao respondeu (o Diagnostico e o suporte leem isto).
+    return new Response(timedOut ? 'upstream timed out' : 'upstream fetch failed', { status: timedOut ? 504 : 502, headers: { 'x-upstream-status': timedOut ? 'timeout' : 'fetch-failed' } })
   }
 
   // Lista de canal ao vivo que o provedor redireciona (URL com token novo a cada pedido): o hls.js recarrega a lista

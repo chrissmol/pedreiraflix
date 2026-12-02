@@ -7,6 +7,7 @@ import type { QualityLevel } from './VideoPlayerQualityMenu'
 import {
   CHANNEL_BLOCKED_MESSAGE,
   CHANNEL_NOT_FOUND_MESSAGE,
+  REFUSED_MESSAGE,
   estimateInitialBandwidthBps,
   liveOpenedRecently,
   markLiveOpen,
@@ -139,9 +140,13 @@ export function useVideoSource({
       // expirou la): espera e tenta de novo, no maximo SCREEN_FULL_MAX_RETRIES vezes por titulo, em vez de erro seco.
       const full = msg.startsWith(SCREEN_LIMIT_MESSAGE) || msg.startsWith(SCREEN_STALE_MESSAGE)
       if (full && fullRetries.src !== src) fullRetries = { src, n: 0 }
-      const waiting = liveOpenedRecently() || (full && fullRetries.n < SCREEN_FULL_MAX_RETRIES)
+      // 403 que nao e limite de telas (canal popular recusado na hora, 02/12): costuma passar sozinho, entao ao vivo
+      // tenta de novo ate 3 vezes (a URL e refeita) em vez de largar o erro seco no primeiro.
+      const plain = isLive && msg.startsWith(REFUSED_MESSAGE)
+      if (plain && fullRetries.src !== src) fullRetries = { src, n: 0 }
+      const waiting = liveOpenedRecently() || (full && fullRetries.n < SCREEN_FULL_MAX_RETRIES) || (plain && fullRetries.n < 3)
       if (!waiting) return setError(msg)
-      if (full) fullRetries.n++
+      if (full || plain) fullRetries.n++
       setError(msg + (full && !liveOpenedRecently() ? SCREEN_FULL_NOTE : SCREEN_RELEASE_NOTE))
       setTimeout(() => !cancelled && setRetryToken((t) => t + 1), SCREEN_RELEASE_RETRY_MS)
     }
@@ -364,8 +369,15 @@ export function useVideoSource({
               case HlsCtor.ErrorTypes.NETWORK_ERROR:
                 // Recusa do provedor nao melhora tentando de novo — so gastaria as 4 tentativas.
                 if (data.response?.code === 403) {
+                  const failed = data.url
                   hls?.destroy()
-                  refusedMessage().then(refused)
+                  // Anexa o corpo e o x-upstream-status do 403 (como no HLS nativo): mostra se foi o provedor ou o Worker.
+                  refusedMessage().then(async (m) => {
+                    if (m !== REFUSED_MESSAGE || !failed) return refused(m)
+                    const r = await fetch(failed, { headers: { Range: 'bytes=0-0' } }).catch(() => null)
+                    const body = r ? (await r.text().catch(() => '')).trim().slice(0, 80) : ''
+                    refused(`${m} (${[r?.headers.get('x-upstream-status'), body].filter(Boolean).join(' · ') || 'sem detalhe'})`)
+                  })
                   break
                 }
                 networkRetries += 1

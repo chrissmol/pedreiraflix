@@ -103,3 +103,21 @@ test('530 do provedor e retentado e, se persistir, chega marcado com x-upstream-
   assert.equal(res.headers.get('x-upstream-status'), '530')
   assert.equal(calls.length, 3)
 })
+
+test('provedor mudo (sem responder) e cortado e retentado; se persistir, 504 marcado como timeout', async () => {
+  const calls = []
+  globalThis.fetch = (url, init) => {
+    calls.push(String(url))
+    return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('abort'), { name: 'AbortError' }))))
+  }
+  const realSetTimeout = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 8000 ? 5 : ms, ...a)
+  try {
+    const res = await ask()
+    assert.equal(res.status, 504)
+    assert.equal(res.headers.get('x-upstream-status'), 'timeout')
+    assert.equal(calls.length, 3)
+  } finally {
+    globalThis.setTimeout = realSetTimeout
+  }
+})
