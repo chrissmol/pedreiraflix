@@ -84,7 +84,7 @@ export function VideoPlayerSubtitleMenu({
                 <button
                   key={bg}
                   onClick={() => onSelectBackground(bg)}
-                  className={`chip flex-1 ${subtitleBackground === bg ? 'bg-brand-fill text-white hover:bg-brand-fill hover:text-white' : ''}`}
+                  className={`chip flex-1 px-2 ${subtitleBackground === bg ? 'bg-brand-fill text-white hover:bg-brand-fill hover:text-white' : ''}`}
                 >
                   {label}
                 </button>
