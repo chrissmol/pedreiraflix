@@ -67,7 +67,7 @@ function loginErrorMessage(err: unknown): string {
   if (err instanceof XtreamApiError && err.status) {
     if (err.status === 401 || err.status === 403) return `O provedor recusou o acesso (HTTP ${err.status}). Confira usuário, senha e servidor.`
     if (err.status === 429) return 'O provedor está recebendo muitos pedidos. Espere alguns segundos e tente de novo.'
-    if (err.status >= 500) return 'Não foi possível falar com o provedor agora. Ele pode estar fora do ar; tente de novo em instantes.'
+    if (err.status >= 500) return `Não foi possível falar com o provedor agora (HTTP ${err.status}). Ele pode estar fora do ar, ou a porta do servidor não responde; tente de novo em instantes.`
     if (/^Xtream request failed/.test(err.message)) return 'Não foi possível conectar ao provedor. Confira o endereço do servidor.'
   }
   if (err instanceof TypeError) return 'Sem conexão com a internet. Confira a rede e tente de novo.'
