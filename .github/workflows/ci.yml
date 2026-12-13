@@ -55,7 +55,7 @@ jobs:
         run: npm run test:proxy
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
 
       - name: E2E tests
         run: npx playwright test --shard=${{ matrix.shard }}/4

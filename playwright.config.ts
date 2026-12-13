@@ -17,15 +17,17 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
-    // Autoplay with sound is otherwise blocked in headless Chromium.
-    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
   },
+  // Autoplay with sound is otherwise blocked in headless Chromium; a flag so Chromium-only que o WebKit
+  // recusa (browserType.launch fecha na hora), por isso fica fora do `use` global.
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: [/\.mobile\.spec\.ts/, /\.pwa\.spec\.ts/] },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /\.mobile\.spec\.ts/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } }, testIgnore: [/\.mobile\.spec\.ts/, /\.pwa\.spec\.ts/] },
+    { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } }, testMatch: /\.mobile\.spec\.ts/ },
+    // Mesmos testes de celular no WebKit (motor do Safari/iPhone): pega diferencas reais que o Chromium esconde.
+    { name: 'iphone', use: { ...devices['iPhone 15'] }, testMatch: /\.mobile\.spec\.ts/ },
     // The service worker only ever registers on a real production build (see src/main.tsx), so it can
     // only be exercised against `vite preview` serving dist/, not the dev server the other projects use.
-    { name: 'pwa', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4173' }, testMatch: /\.pwa\.spec\.ts/ },
+    { name: 'pwa', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4173', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } }, testMatch: /\.pwa\.spec\.ts/ },
   ],
   webServer: [
     { command: 'node e2e/mock-xtream.mjs', port: 8790, reuseExistingServer: true, timeout: 120_000 },

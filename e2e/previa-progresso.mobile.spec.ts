@@ -5,7 +5,8 @@ test.beforeEach(async ({ page }) => {
   await seedSession(page)
 })
 
-test('arrastar o dedo na barra mostra o tempo e some ao soltar', async ({ page }) => {
+test('arrastar o dedo na barra mostra o tempo e some ao soltar', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'toque via CDP so existe no Chromium; no WebKit o arrasto nao e emulavel pelo Playwright')
   await page.goto('/watch/movie/1?ext=mp4&name=Filme%20Explosivo')
   await page.waitForFunction(() => (document.querySelector('video')?.duration ?? 0) > 0, null, { timeout: 15000 })
   await page.touchscreen.tap(200, 300) // mostra os controles
