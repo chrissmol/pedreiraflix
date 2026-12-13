@@ -10,7 +10,8 @@ test('login cabe numa tela de celular comum sem rolar', async ({ page }) => {
   expect(caixa.y + caixa.height).toBeLessThanOrEqual(780)
 })
 
-test('em tela muito baixa o login rola ate o Entrar', async ({ page }) => {
+test('em tela muito baixa o login rola ate o Entrar', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit movel nao tem mouse.wheel (erro do Playwright); o Chromium cobre a rolagem')
   await page.setViewportSize({ width: 360, height: 560 })
   await page.goto('/login')
   const entrar = page.getByRole('button', { name: 'Entrar', exact: true })
