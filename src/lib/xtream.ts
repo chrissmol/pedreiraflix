@@ -97,6 +97,8 @@ export class XtreamApiError extends Error {
   }
 }
 
+export const GROUP_CODE_MSG = 'Este aparelho ainda não tem o código do grupo. Feche e abra o app de novo e digite o código.'
+
 export class XtreamClient implements ProviderClient {
   private creds: XtreamCredentials
 
@@ -191,6 +193,8 @@ export class XtreamClient implements ProviderClient {
     } else {
       xtreamQueue.reportSuccess()
     }
+    // 401 do nosso Worker ("codigo do grupo") nao e recusa do provedor: o login nao pode acusar o provedor por isso.
+    if (res.status === 401 && (await res.clone().text()).includes('codigo do grupo')) throw new XtreamApiError(GROUP_CODE_MSG, 401)
     if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status)
     const text = await res.text()
     // Bloqueio/erro do provedor ou do Cloudflare dele vem como pagina com status 200: sem isto o app falhava em
