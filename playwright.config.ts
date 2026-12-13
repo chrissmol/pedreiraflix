@@ -23,6 +23,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: [/\.mobile\.spec\.ts/, /\.pwa\.spec\.ts/] },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /\.mobile\.spec\.ts/ },
+    // Mesmos testes de celular no WebKit (motor do Safari/iPhone): pega diferencas reais que o Chromium esconde.
+    { name: 'iphone', use: { ...devices['iPhone 15'] }, testMatch: /\.mobile\.spec\.ts/ },
     // The service worker only ever registers on a real production build (see src/main.tsx), so it can
     // only be exercised against `vite preview` serving dist/, not the dev server the other projects use.
     { name: 'pwa', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4173' }, testMatch: /\.pwa\.spec\.ts/ },
