@@ -6,7 +6,7 @@ Separação central de papéis:
 
 - Codex/ChatGPT **não deve virar o executor padrão de feature work**. Seu papel padrão é transformar a vontade do Christian em issues pequenas, prompts/instruções precisas para Claude Code, revisão de PR, checagem de CI/testes, decisão operacional e atualização do Obsidian.
 - Claude Code é o executor preferencial para implementação: pega uma issue pronta, trabalha em branch própria, testa, abre PR e para.
-- Christian decide prioridade e aprova escopo. Merge e publicação seguem a regra do passo 6 do fluxo abaixo.
+- Christian decide prioridade e aprova escopo. Merge e publicação seguem a regra do passo 6 do fluxo abaixo (autorização permanente).
 
 ## Antes de qualquer alteração
 
@@ -26,8 +26,19 @@ Separação central de papéis:
 2. Branch própria a partir da `main`: `codex/<descricao-curta>` para o Codex, `claude/<descricao-curta>` para o Claude Code.
 3. Mudanças mínimas para cumprir a issue.
 4. Testes relevantes antes do PR.
-5. Abrir PR dizendo, na seção **Plataformas**, como cada uma foi coberta: site no celular, site no computador, APK e TV (setas e OK). Toda melhoria ou correção precisa servir nas quatro.
-6. Merge automático (regra do Christian de 22/10/2026): com o CI verde, o PR pode ser mesclado por squash sem pedir ok. O merge na `main` dispara o deploy, então avise o Christian quando o deploy terminar. Com o CI vermelho, nunca mescle.
+5. Abrir PR dizendo, na seção **Plataformas**, como cada uma foi coberta: site no celular, site no computador, APK, TV (setas e OK) e app do Windows. Toda melhoria ou correção precisa servir em todas.
+6. Autorização permanente (Christian, 13/12/2026): o agente faz sozinho commit, push, PR, merge (squash, com CI verde e sem comentário pendente), deploy e atualização do Obsidian, sem pedir confirmação. Com o CI vermelho, nunca mescle.
+
+## Regras permanentes do projeto
+
+- **Testar tudo sozinho**: o Christian não testa por nós. Use as skills do projeto (`testar-tudo`, `estressar-web`, `estressar-apk`, `checar-producao`) e Playwright com iPhone, PC e TV. Só peça algo a ele se for impossível, dizendo por quê. Testes locais só no Mac dele, nunca no notebook do trabalho; se o Mac não estiver disponível, avise.
+- **Bug: provar a causa antes de mexer** e dizer o que foi confirmado e o que não foi. Palpite "provável" não basta.
+- **Todas as plataformas**: site (celular e PC), APK, TV e app do Windows. Mudança só no React chega a todos com o deploy; mudança em `android/` ou `src-tauri/` exige build novo.
+- **App de TV**: padrão Netflix/Disney. Conferir seta a seta para onde o foco vai em cada tela.
+- **Fluxo de toda atualização**: ler este arquivo e a memória do projeto, mudar seguindo a skill `design-multiplataforma`, conferir as telas com `conferencia-telas` e publicar com `publicar-atualizacao` (PR, testes, merge, deploy, Obsidian). Essas três skills ficam na conta do Christian, não no repositório.
+- **Threads**: uma thread nova e curta por tarefa, resolvida ao entregar. Pergunta rápida se responde no chat. Não reabrir threads longas nem fazer pedidos em massa; threads não acompanham CI/deploy passo a passo.
+- **Economia**: ler só os arquivos necessários e responder curto. No fim, uma mensagem só: o que entrou no ar e o que só o Christian consegue testar.
+- Responder sempre em português.
 
 ## Labels de fila
 
