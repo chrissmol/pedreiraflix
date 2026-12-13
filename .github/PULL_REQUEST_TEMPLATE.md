@@ -22,7 +22,8 @@ Closes #
 - Site no celular:
 - Site no computador:
 - APK (celular e Fire Stick):
-- TV (setas e OK):
+- TV (setas e OK, para onde o foco vai em cada seta):
+- App do Windows:
 
 ## Riscos / observações
 
