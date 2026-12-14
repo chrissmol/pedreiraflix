@@ -78,6 +78,32 @@ test.describe('TV', () => {
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/$/)
   })
+
+  test('TV: o lapis abre Editar conta e todos os campos, Salvar e Cancelar ficam na ordem certa do foco', async ({ page }) => {
+    await seedSession(page)
+    await page.addInitScript((creds) => {
+      const account = { id: `xtream|${creds.baseUrl}|${creds.username}`, lastUsedAt: 1, credentials: { type: 'xtream', ...creds } }
+      localStorage.setItem('iptv-accounts', JSON.stringify({ state: { accounts: [account] }, version: 1 }))
+    }, MOCK)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Conta', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    const trocar = page.getByRole('button', { name: 'Trocar conta' })
+    for (let i = 0; i < 20 && !(await trocar.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Escolha uma conta salva' })).toBeVisible()
+    await page.getByRole('button', { name: new RegExp(`Renomear conta ${MOCK.username}`) }).focus()
+    await page.keyboard.press('Enter')
+    const form = page.getByTestId('edit-account')
+    await expect(form).toBeVisible()
+    // A tela de login fica fora do Layout: la a TV anda pelo foco nativo (D-pad), igual ao formulario de entrar. O Tab
+    // segue a mesma ordem do DOM, entao prova que nao falta nem sobra parada entre o primeiro campo e Cancelar.
+    await page.locator('#edit-name').focus()
+    for (const alvo of [page.locator('#edit-server'), page.locator('#edit-user'), page.locator('#edit-pass'), form.getByRole('button', { name: 'Mostrar senha' }), form.getByRole('button', { name: 'Salvar' }), form.getByRole('button', { name: 'Cancelar' })]) {
+      await page.keyboard.press('Tab')
+      await expect(alvo).toBeFocused()
+    }
+  })
 })
 
 async function esquecerContas(page: Page, qtd: number) {
