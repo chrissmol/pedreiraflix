@@ -106,6 +106,33 @@ export class XtreamClient implements ProviderClient {
     this.creds = creds
   }
 
+  /** Diagnostico: o login com a senha na URL, para o teste direto (sem o Worker) do APK e do app do Windows. */
+  directLoginUrl() {
+    const { baseUrl, username, password } = this.creds
+    return `${baseUrl.replace(/\/+$/, '')}/player_api.php?${new URLSearchParams({ username, password })}`
+  }
+
+  /** Diagnostico: login direto pelo aparelho (APK/Windows), sem o Worker. Fora deles: sem resultado. */
+  async probeDirect(): Promise<{ ok: boolean; texto: string }> {
+    const started = performance.now()
+    try {
+      // import tardio: so o diagnostico precisa do plugin do Capacitor (os testes unitarios carregam este arquivo no Node).
+      const { nativeGet } = await import('./nativeHttp.ts')
+      const r = await nativeGet(this.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
+      if (!r) return { ok: false, texto: 'sem HTTP nativo' }
+      let ok = false
+      try {
+        ok = r.status === 200 && !!JSON.parse(r.body)?.user_info
+      } catch {
+        // corpo que nao e JSON: ok continua false
+      }
+      const corpo = r.status !== 200 ? ` · CORPO: ${r.body.replace(/\s+/g, ' ').slice(0, 120)}` : ''
+      return { ok, texto: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${Math.round(performance.now() - started)} ms · ${r.body.length} bytes${corpo}` }
+    } catch (err) {
+      return { ok: false, texto: `falhou: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  }
+
   /** Diagnostico (tela /diagnostico): uma chamada ao provedor SEM interpretar a resposta — status, tipo, tempo e o
    * comeco do corpo, para ver o que um aparelho de verdade recebe. */
   async probe(action: string | null, params: Record<string, string> = {}, ua?: string) {

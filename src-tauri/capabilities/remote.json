@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-site",
+  "description": "deixa o site publicado chamar os comandos do app (http_get do Diagnostico)",
+  "windows": ["main"],
+  "remote": { "urls": ["https://pedreiraflix.chrisouzamol.workers.dev/*"] },
+  "permissions": ["core:default"]
+}
