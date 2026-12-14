@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import ParearTv from '../components/ParearTv'
 import { guardarGrupo } from '../lib/grupo'
 import { isTv } from '../lib/device'
+import { canNativeGet } from '../lib/nativeHttp'
 import { entrarComPareamento } from '../lib/pareamento'
 import { Calendar, Eye, EyeOff, FileArrowDown, ListIcon, Lock, Pencil, Shield, Trash, Tv, User } from '../components/icons'
 import { normalizeCredentials, signIn, signInM3u, signInSavedAccount } from '../lib/session'
@@ -124,7 +125,12 @@ export default function LoginPage() {
       let msg = loginErrorMessage(err)
       // 403 no login: anexa o teste com outros user agents (diagnostico do bloqueio pelo Worker; so ve quem nao consegue entrar).
       if (creds && err instanceof XtreamApiError && err.status === 403)
-        msg += ` Teste: ${(await new XtreamClient(normalizeCredentials(creds)).probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}`
+      {
+        const c = new XtreamClient(normalizeCredentials(creds))
+        msg += ` Teste pelo Worker: ${(await c.probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}.`
+        // APK e app do Windows: o mesmo login direto, sem o Worker (no navegador nao existe).
+        if (canNativeGet()) msg += ` Teste direto: ${(await c.probeDirect()).texto}.`
+      }
       setError(msg)
       setBusyId(null)
     }

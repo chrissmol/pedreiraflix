@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { limparEAtualizar } from '../lib/cache'
 import { isTv } from '../lib/device'
 import { routeToStereo } from '../components/useVideoPlayerEffects'
+import { canNativeGet } from '../lib/nativeHttp'
 import { supportsNativeHls } from '../components/videoPlayerUtils'
 
 // Diagnostico de conexao (menu da conta): roda as mesmas chamadas que o app faz e mostra o que ESTE aparelho recebe,
@@ -97,8 +98,16 @@ export default function DiagnosticPage() {
       loginText = r.text
       loginStatus = r.status
       const d = json(r.text)
-      return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${pagina(r.text, r.type) && r.status !== 429 ? ` · PÁGINA: ${r.text.slice(0, 80)}` : ''}` }
+      return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${r.status !== 200 && r.text ? ` · CORPO: ${r.text.replace(/\s+/g, ' ').slice(0, 120)}` : ''}` }
     })
+    // Mesmo pedido feito pelo aparelho, sem o Worker (APK e app do Windows). Se este passar e o de cima der 403, o
+    // provedor recusa o Worker da Cloudflare; se os dois derem 403, ele recusa tudo.
+    if (canNativeGet()) {
+      await passo('Login direto (sem o Worker)', async () => {
+        const r = await client.probeDirect()
+        return { ok: r.ok, detalhe: r.texto }
+      })
+    }
     // Se o login falhou com 403: o Worker repete o mesmo pedido com outros user agents. Todos 403 = o provedor barra o
     // IP do Worker (Cloudflare); so um passar = barra o user agent.
     if (loginStatus === 403) {
