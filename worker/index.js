@@ -204,6 +204,26 @@ async function xtream(request, url) {
   }
 }
 
+// Diagnostico (sem usuario/senha): o que o provedor responde ao Worker direto e pelo relay, para saber se o desvio esta ligado e funcionando.
+async function relayCheck(url) {
+  let alvo
+  try {
+    alvo = new URL(`${panelBase(url.searchParams.get('base'))}/player_api.php`)
+  } catch {
+    return new Response('invalid base url', { status: 400 })
+  }
+  if (!isAllowed(alvo)) return new Response('host not allowed', { status: 403 })
+  const ver = async (u) => {
+    try {
+      const r = await fetch(u, { headers: UPSTREAM_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+      return { status: r.status, corpo: (await r.text()).replace(/\s+/g, ' ').slice(0, 120) }
+    } catch (e) {
+      return { erro: String(e).slice(0, 80) }
+    }
+  }
+  return Response.json({ relay: relayUrl ? new URL(relayUrl).host : null, direto: await ver(alvo), viaRelay: relayUrl ? await ver(`${relayUrl}?u=${encodeURIComponent(alvo)}`) : null }, { headers: { 'cache-control': 'no-store' } })
+}
+
 // Este provedor da 502/504 e picos de latencia de varios segundos sob carga — esta documentado no
 // proprio projeto. O hls.js absorve isso com a politica de retry configurada no player, mas o Safari
 // toca HLS nativamente (de proposito: so assim o AirPlay manda video, e nao so audio para a TV), e o
@@ -982,8 +1002,12 @@ export default {
       if (!env.SYNC) return withSecurityHeaders(new Response('storage not configured', { status: 503 }))
       return withSecurityHeaders(await parear(request, url, (pareamentoStores.get(env.SYNC) ?? pareamentoStores.set(env.SYNC, d1Store(env.SYNC)).get(env.SYNC)), await noGrupo(request, env)))
     }
-    const proxy = url.pathname === '/api/xtream' || url.pathname === '/api/session' || (url.pathname === '/api/stream' && !url.searchParams.get('s'))
+    const proxy = url.pathname === '/api/xtream' || url.pathname === '/api/relay-check' || url.pathname === '/api/session' || (url.pathname === '/api/stream' && !url.searchParams.get('s'))
     if (proxy && !(await noGrupo(request, env))) return withSecurityHeaders(foraDoGrupo())
+    if (url.pathname === '/api/relay-check') {
+      if (isRateLimited(ip, 'xtream', 300, 10_000)) return withSecurityHeaders(new Response('rate limited', { status: 429 }))
+      return withSecurityHeaders(await relayCheck(url))
+    }
     if (url.pathname === '/api/xtream') {
       // Catalog/EPG/login calls: normal browsing is a handful of these at a time, not a sustained burst.
       if (isRateLimited(ip, 'xtream', 300, 10_000)) return withSecurityHeaders(new Response('rate limited', { status: 429 }))
