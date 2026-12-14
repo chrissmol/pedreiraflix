@@ -1,5 +1,7 @@
 {
   "name": "pedreiraflix",
+  // Relay fora da Cloudflare (relay/LEIA-ME.md): usado so quando o provedor responde 403 direto ao Worker.
+  "vars": { "RELAY_URL": "https://pedreiraflix.vercel.app/api/relay" },
   "main": "worker/index.js",
   "compatibility_date": "2026-01-01",
   // "Times favoritos": the Mol TV API Worker (same Cloudflare account), reached via /api/moltv/*.
