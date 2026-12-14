@@ -32,8 +32,10 @@ test('worker: com RELAY_URL, 403 direto cai no relay; 200 direto nao usa o relay
   const { default: worker } = await import('../../worker/index.js')
   let direto = 403
   const calls = []
-  globalThis.fetch = async (url) => {
+  const uas = []
+  globalThis.fetch = async (url, init) => {
     calls.push(String(url))
+    uas.push(new Headers(init?.headers).get('user-agent'))
     return String(url).startsWith('http://drextcdn') && direto === 403 ? new Response('403', { status: 403 }) : Response.json({ user_info: { auth: 1 } })
   }
   const pedido = () =>
@@ -41,7 +43,11 @@ test('worker: com RELAY_URL, 403 direto cai no relay; 200 direto nao usa o relay
       headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
     })
   const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay/' }
-  assert.equal((await worker.fetch(pedido(), env)).status, 200)
+  const r1 = await worker.fetch(pedido(), env)
+  assert.equal(r1.status, 200)
+  assert.equal(r1.headers.get('x-via'), 'relay')
+  assert.equal(uas[0], 'Mozilla/5.0') // direto: como sempre
+  assert.match(uas[1], /Chrome\//) // pelo relay: user agent de navegador
   assert.match(calls[0], /^http:\/\/drextcdn\.online\/player_api\.php/)
   assert.match(calls[1], /^https:\/\/r\.exemplo\.vercel\.app\/api\/relay\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
   calls.length = 0

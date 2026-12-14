@@ -143,6 +143,7 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const MAX_REDIRECTS = 5
 // Respostas que vieram depois de seguir um redirecionamento (ver stream()).
 const followed = new WeakSet()
+const viaRelay = new WeakSet()
 
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
@@ -158,7 +159,11 @@ async function fetchFollowing(target, init) {
     // 403 direto + relay configurado: o provedor barra o IP da Cloudflare, tenta de novo pelo relay (so quem e barrado paga o desvio).
     if (res.status === 403 && relayUrl) {
       res.body?.cancel()
-      res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, redirect: 'manual' })
+      // O relay sai de IP de datacenter da Vercel; o "Mozilla/5.0" pelado e o que o provedor mais barra, o do navegador do Chris passou.
+      const h = new Headers(init.headers)
+      if (h.get('user-agent') === UPSTREAM_HEADERS['user-agent']) h.set('user-agent', DIAG_UAS.chrome)
+      res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, headers: h, redirect: 'manual' })
+      viaRelay.add(res)
     }
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
@@ -198,6 +203,7 @@ async function xtream(request, url) {
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')
     if (retryAfter) headers['retry-after'] = retryAfter
+    if (viaRelay.has(up)) headers['x-via'] = 'relay' // diagnostico: mostra na aba Rede se o 403 veio depois do desvio pelo relay
     return new Response(up.body, { status: up.status, headers })
   } catch {
     return Response.json({ error: 'upstream fetch failed' }, { status: 502 })
