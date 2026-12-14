@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import '../../relay/relay.js'
+
+const ask = (u, init) => globalThis.__relayHandler(new Request(`http://relay/?u=${encodeURIComponent(u)}`, init))
+
+test('relay: recusa metodo, host fora da lista e https', async () => {
+  assert.equal((await ask('http://drextcdn.online/x', { method: 'POST' })).status, 405)
+  assert.equal((await ask('http://evil.example/x')).status, 403)
+  assert.equal((await ask('http://drextcdn.online.evil.example/x')).status, 403)
+  assert.equal((await ask('https://drextcdn.online/x')).status, 403)
+})
+
+test('relay: repete o pedido com user agent e range e devolve status e cabecalhos', async () => {
+  let seen
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init }
+    return new Response('abc', { status: 206, headers: { 'content-type': 'video/mp2t', 'content-range': 'bytes 0-2/9', 'set-cookie': 'x=1' } })
+  }
+  const res = await ask('http://drexadn.online/live/u/p/1.ts', { headers: { range: 'bytes=0-2', 'user-agent': 'Mozilla/5.0' } })
+  assert.equal(seen.url, 'http://drexadn.online/live/u/p/1.ts')
+  assert.equal(seen.init.headers.range, 'bytes=0-2')
+  assert.equal(seen.init.redirect, 'manual')
+  assert.equal(res.status, 206)
+  assert.equal(res.headers.get('content-range'), 'bytes 0-2/9')
+  assert.equal(res.headers.get('set-cookie'), null)
+})
+
+test('worker: com RELAY_URL o pedido ao provedor sai pelo relay; sem ela, direto', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  const calls = []
+  globalThis.fetch = async (url) => {
+    calls.push(String(url))
+    return Response.json({ user_info: { auth: 1 } })
+  }
+  const pedido = () =>
+    new Request('http://app/api/xtream?base=http://drextcdn.online&path=player_api.php', {
+      headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
+    })
+  assert.equal((await worker.fetch(pedido(), { RELAY_URL: 'https://r.exemplo.deno.dev/' })).status, 200)
+  assert.match(calls[0], /^https:\/\/r\.exemplo\.deno\.dev\/\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
+  await worker.fetch(pedido(), {})
+  assert.match(calls[1], /^http:\/\/drextcdn\.online\/player_api\.php/)
+})
