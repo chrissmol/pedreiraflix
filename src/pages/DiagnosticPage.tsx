@@ -91,12 +91,22 @@ export default function DiagnosticPage() {
       'Player',
     )
     let loginText = ''
+    let loginStatus = 0
     await passo('Login no provedor', async () => {
       const r = await client.probe(null)
       loginText = r.text
+      loginStatus = r.status
       const d = json(r.text)
       return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${pagina(r.text, r.type) && r.status !== 429 ? ` · PÁGINA: ${r.text.slice(0, 80)}` : ''}` }
     })
+    // Se o login falhou com 403: o Worker repete o mesmo pedido com outros user agents. Todos 403 = o provedor barra o
+    // IP do Worker (Cloudflare); so um passar = barra o user agent.
+    if (loginStatus === 403) {
+      await passo('Login pelo Worker com outros user agents', async () => {
+        const r = await Promise.all(['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => `${ua}: ${(await client.probe(null, {}, ua).catch(() => ({ status: 0 }))).status}`))
+        return { ok: r.some((x) => x.endsWith(' 200')), detalhe: r.join(' · ') }
+      }, false)
+    }
     // O limite de telas do provedor: quando esta cheio ele recusa video (HTTP 403) e o app mostra "sua conta ja esta
     // tocando em outro aparelho" — mesmo sem ninguem assistindo, porque conexoes abandonadas contam por alguns
     // minutos (relato do Christian, 09/10: nenhum canal carregava e o download falhava).

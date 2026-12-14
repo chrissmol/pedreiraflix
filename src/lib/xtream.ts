@@ -108,8 +108,8 @@ export class XtreamClient implements ProviderClient {
 
   /** Diagnostico (tela /diagnostico): uma chamada ao provedor SEM interpretar a resposta — status, tipo, tempo e o
    * comeco do corpo, para ver o que um aparelho de verdade recebe. */
-  async probe(action: string | null, params: Record<string, string> = {}) {
-    const query = new URLSearchParams({ base: this.creds.baseUrl, path: 'player_api.php', ...(action ? { action } : {}), ...params })
+  async probe(action: string | null, params: Record<string, string> = {}, ua?: string) {
+    const query = new URLSearchParams({ base: this.creds.baseUrl, path: 'player_api.php', ...(action ? { action } : {}), ...params, ...(ua ? { ua } : {}) })
     const started = performance.now()
     const res = await fetch(`/api/xtream?${query.toString()}`, {
       headers: { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password },
