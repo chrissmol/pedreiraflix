@@ -148,9 +148,15 @@ export class XtreamClient implements ProviderClient {
   /** Login 403 pelo Worker: repete com outros user agents. Todos 403 = o provedor barra o IP do Worker; so um passar = barra o user agent. */
   async probeUserAgents(): Promise<{ texto: string; algumPassa: boolean }> {
     const r = await Promise.all(
-      ['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => [ua, (await this.probe(null, {}, ua).catch(() => ({ status: 0 }))).status] as const),
+      ['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => [ua, await this.probe(null, {}, ua).catch(() => ({ status: 0, text: '' }))] as const),
     )
-    return { texto: r.map(([ua, st]) => `${ua}: ${st}`).join(' · '), algumPassa: r.some(([, st]) => st === 200) }
+    // Pagina simples (robots.txt) e corpo do 403: mostram se o bloqueio e do servidor inteiro e quem o devolve (nginx, Cloudflare...).
+    const raiz = await this.probe(null, { path: 'robots.txt' }, 'chrome').catch(() => ({ status: 0 }))
+    const corpo = r[0][1].text.replace(/\s+/g, ' ').slice(0, 80)
+    return {
+      texto: `${r.map(([ua, x]) => `${ua}: ${x.status}`).join(' · ')} · robots.txt: ${raiz.status} · corpo: ${corpo || 'vazio'}`,
+      algumPassa: r.some(([, x]) => x.status === 200),
+    }
   }
 
   /** Diagnostico: os primeiros bytes do video (o mesmo pedido que o download faz). */
