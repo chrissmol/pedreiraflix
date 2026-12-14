@@ -3,10 +3,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import ParearTv from '../components/ParearTv'
 import { guardarGrupo } from '../lib/grupo'
 import { isTv } from '../lib/device'
+import { canNativeGet } from '../lib/nativeHttp'
 import { entrarComPareamento } from '../lib/pareamento'
 import { Calendar, Eye, EyeOff, FileArrowDown, ListIcon, Lock, Pencil, Shield, Trash, Tv, User } from '../components/icons'
 import { normalizeCredentials, signIn, signInM3u, signInSavedAccount } from '../lib/session'
-import { GROUP_CODE_MSG, XtreamApiError } from '../lib/xtream'
+import { GROUP_CODE_MSG, XtreamApiError, XtreamClient } from '../lib/xtream'
 import { type SavedAccount, useAccountsStore } from '../store/accounts'
 import { useAuthStore } from '../store/auth'
 
@@ -114,14 +115,23 @@ export default function LoginPage() {
 
   if (hasSession && !busyId && !switching) return <Navigate to="/" replace />
 
-  async function run(id: string, action: () => Promise<void>) {
+  async function run(id: string, action: () => Promise<void>, creds?: { baseUrl: string; username: string; password: string }) {
     setError(null)
     setBusyId(id)
     try {
       await action()
       navigate('/', { replace: true })
     } catch (err) {
-      setError(loginErrorMessage(err))
+      let msg = loginErrorMessage(err)
+      // 403 no login: anexa o teste com outros user agents (diagnostico do bloqueio pelo Worker; so ve quem nao consegue entrar).
+      if (creds && err instanceof XtreamApiError && err.status === 403)
+      {
+        const c = new XtreamClient(normalizeCredentials(creds))
+        msg += ` Teste pelo Worker: ${(await c.probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}.`
+        // APK e app do Windows: o mesmo login direto, sem o Worker (no navegador nao existe).
+        if (canNativeGet()) msg += ` Teste direto: ${(await c.probeDirect()).texto}.`
+      }
+      setError(msg)
       setBusyId(null)
     }
   }
@@ -129,7 +139,7 @@ export default function LoginPage() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (method === 'xtream') {
-      run('form', () => signIn({ baseUrl, username, password }, remember, name))
+      run('form', () => signIn({ baseUrl, username, password }, remember, name), { baseUrl, username, password })
     } else if (method === 'm3u-url') {
       run('form', () => signInM3u({ kind: 'url', url: m3uUrl, epgUrl }, remember, name))
     } else if (m3uFile) {
@@ -138,7 +148,7 @@ export default function LoginPage() {
   }
 
   function enterSaved(account: SavedAccount) {
-    run(account.id, () => signInSavedAccount(account))
+    run(account.id, () => signInSavedAccount(account), account.credentials.type === 'xtream' ? account.credentials : undefined)
   }
 
   // Colou o link que o provedor mandou (com usuario e senha dentro): separa nos tres campos.

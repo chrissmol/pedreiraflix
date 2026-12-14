@@ -5,7 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { limparEAtualizar } from '../lib/cache'
 import { isTv } from '../lib/device'
 import { routeToStereo } from '../components/useVideoPlayerEffects'
-import { canNativeGet, nativeGet } from '../lib/nativeHttp'
+import { canNativeGet } from '../lib/nativeHttp'
 import { supportsNativeHls } from '../components/videoPlayerUtils'
 
 // Diagnostico de conexao (menu da conta): roda as mesmas chamadas que o app faz e mostra o que ESTE aparelho recebe,
@@ -92,9 +92,11 @@ export default function DiagnosticPage() {
       'Player',
     )
     let loginText = ''
+    let loginStatus = 0
     await passo('Login no provedor', async () => {
       const r = await client.probe(null)
       loginText = r.text
+      loginStatus = r.status
       const d = json(r.text)
       return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${r.status !== 200 && r.text ? ` · CORPO: ${r.text.replace(/\s+/g, ' ').slice(0, 120)}` : ''}` }
     })
@@ -102,13 +104,17 @@ export default function DiagnosticPage() {
     // provedor recusa o Worker da Cloudflare; se os dois derem 403, ele recusa tudo.
     if (canNativeGet()) {
       await passo('Login direto (sem o Worker)', async () => {
-        const started = performance.now()
-        const r = await nativeGet(client.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
-        if (!r) return { ok: false, detalhe: 'Sem HTTP nativo neste aparelho.' }
-        const d = json(r.body)
-        const ms = Math.round(performance.now() - started)
-        return { ok: r.status === 200 && !!d?.user_info, detalhe: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${ms} ms · ${r.body.length} bytes${r.status !== 200 ? ` · CORPO: ${r.body.replace(/\s+/g, ' ').slice(0, 120)}` : ''}` }
+        const r = await client.probeDirect()
+        return { ok: r.ok, detalhe: r.texto }
       })
+    }
+    // Se o login falhou com 403: o Worker repete o mesmo pedido com outros user agents. Todos 403 = o provedor barra o
+    // IP do Worker (Cloudflare); so um passar = barra o user agent.
+    if (loginStatus === 403) {
+      await passo('Login pelo Worker com outros user agents', async () => {
+        const r = await client.probeUserAgents()
+        return { ok: r.algumPassa, detalhe: r.texto }
+      }, false)
     }
     // O limite de telas do provedor: quando esta cheio ele recusa video (HTTP 403) e o app mostra "sua conta ja esta
     // tocando em outro aparelho" — mesmo sem ninguem assistindo, porque conexoes abandonadas contam por alguns

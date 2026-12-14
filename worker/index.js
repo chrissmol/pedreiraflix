@@ -15,6 +15,13 @@ import { openSession, panelBase, proxiedRef, sealSession, targetFor } from './st
 
 // Workers send no User-Agent by default and Xtream panels commonly answer 404 to that.
 const UPSTREAM_HEADERS = { 'user-agent': 'Mozilla/5.0' }
+// So para a tela /diagnostico (?ua=nome): descobre se o 403 do provedor depende do user agent ou do IP do Worker.
+const DIAG_UAS = {
+  vlc: 'VLC/3.0.20 LibVLC/3.0.20',
+  okhttp: 'okhttp/4.12.0',
+  chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+  vazio: '',
+}
 
 // Applied to every response this Worker returns (site and API alike). No inline <script> exists in the
 // build (Vite emits external, hashed <script type="module"> files) other than the ::cue subtitle style
@@ -172,7 +179,9 @@ async function xtream(request, url) {
   if (!isAllowed(target)) return new Response('host not allowed', { status: 403 })
   for (const [k, v] of q) if (k !== 'base' && k !== 'path') target.searchParams.set(k, v)
   try {
-    const up = await fetchFollowing(target, { headers: UPSTREAM_HEADERS, signal: AbortSignal.timeout(20_000) })
+    const diagUa = DIAG_UAS[q.get('ua')]
+    target.searchParams.delete('ua')
+    const up = await fetchFollowing(target, { headers: diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
     const headers = { 'content-type': up.headers.get('content-type') || 'application/json' }
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')

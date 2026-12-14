@@ -1,3 +1,4 @@
+import { nativeGet } from './nativeHttp'
 import type { ProviderClient } from './provider'
 import { xtreamQueue } from './requestQueue.ts'
 import type {
@@ -112,16 +113,43 @@ export class XtreamClient implements ProviderClient {
     return `${baseUrl.replace(/\/+$/, '')}/player_api.php?${new URLSearchParams({ username, password })}`
   }
 
+  /** Diagnostico: login direto pelo aparelho (APK/Windows), sem o Worker. Fora deles: sem resultado. */
+  async probeDirect(): Promise<{ ok: boolean; texto: string }> {
+    const started = performance.now()
+    try {
+      const r = await nativeGet(this.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
+      if (!r) return { ok: false, texto: 'sem HTTP nativo' }
+      let ok = false
+      try {
+        ok = r.status === 200 && !!JSON.parse(r.body)?.user_info
+      } catch {
+        // corpo que nao e JSON: ok continua false
+      }
+      const corpo = r.status !== 200 ? ` · CORPO: ${r.body.replace(/\s+/g, ' ').slice(0, 120)}` : ''
+      return { ok, texto: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${Math.round(performance.now() - started)} ms · ${r.body.length} bytes${corpo}` }
+    } catch (err) {
+      return { ok: false, texto: `falhou: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  }
+
   /** Diagnostico (tela /diagnostico): uma chamada ao provedor SEM interpretar a resposta — status, tipo, tempo e o
    * comeco do corpo, para ver o que um aparelho de verdade recebe. */
-  async probe(action: string | null, params: Record<string, string> = {}) {
-    const query = new URLSearchParams({ base: this.creds.baseUrl, path: 'player_api.php', ...(action ? { action } : {}), ...params })
+  async probe(action: string | null, params: Record<string, string> = {}, ua?: string) {
+    const query = new URLSearchParams({ base: this.creds.baseUrl, path: 'player_api.php', ...(action ? { action } : {}), ...params, ...(ua ? { ua } : {}) })
     const started = performance.now()
     const res = await fetch(`/api/xtream?${query.toString()}`, {
       headers: { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password },
     })
     const text = await res.text()
     return { status: res.status, type: res.headers.get('content-type') || '', ms: Math.round(performance.now() - started), bytes: text.length, text, retryAfter: res.headers.get('retry-after') }
+  }
+
+  /** Login 403 pelo Worker: repete com outros user agents. Todos 403 = o provedor barra o IP do Worker; so um passar = barra o user agent. */
+  async probeUserAgents(): Promise<{ texto: string; algumPassa: boolean }> {
+    const r = await Promise.all(
+      ['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => [ua, (await this.probe(null, {}, ua).catch(() => ({ status: 0 }))).status] as const),
+    )
+    return { texto: r.map(([ua, st]) => `${ua}: ${st}`).join(' · '), algumPassa: r.some(([, st]) => st === 200) }
   }
 
   /** Diagnostico: os primeiros bytes do video (o mesmo pedido que o download faz). */
