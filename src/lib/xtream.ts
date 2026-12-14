@@ -1,4 +1,3 @@
-import { nativeGet } from './nativeHttp'
 import type { ProviderClient } from './provider'
 import { xtreamQueue } from './requestQueue.ts'
 import type {
@@ -117,6 +116,8 @@ export class XtreamClient implements ProviderClient {
   async probeDirect(): Promise<{ ok: boolean; texto: string }> {
     const started = performance.now()
     try {
+      // import tardio: so o diagnostico precisa do plugin do Capacitor (os testes unitarios carregam este arquivo no Node).
+      const { nativeGet } = await import('./nativeHttp.ts')
       const r = await nativeGet(this.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
       if (!r) return { ok: false, texto: 'sem HTTP nativo' }
       let ok = false
