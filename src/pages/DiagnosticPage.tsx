@@ -103,8 +103,8 @@ export default function DiagnosticPage() {
     // IP do Worker (Cloudflare); so um passar = barra o user agent.
     if (loginStatus === 403) {
       await passo('Login pelo Worker com outros user agents', async () => {
-        const r = await Promise.all(['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => `${ua}: ${(await client.probe(null, {}, ua).catch(() => ({ status: 0 }))).status}`))
-        return { ok: r.some((x) => x.endsWith(' 200')), detalhe: r.join(' · ') }
+        const r = await client.probeUserAgents()
+        return { ok: r.algumPassa, detalhe: r.texto }
       }, false)
     }
     // O limite de telas do provedor: quando esta cheio ele recusa video (HTTP 403) e o app mostra "sua conta ja esta

@@ -118,6 +118,14 @@ export class XtreamClient implements ProviderClient {
     return { status: res.status, type: res.headers.get('content-type') || '', ms: Math.round(performance.now() - started), bytes: text.length, text, retryAfter: res.headers.get('retry-after') }
   }
 
+  /** Login 403 pelo Worker: repete com outros user agents. Todos 403 = o provedor barra o IP do Worker; so um passar = barra o user agent. */
+  async probeUserAgents(): Promise<{ texto: string; algumPassa: boolean }> {
+    const r = await Promise.all(
+      ['vlc', 'okhttp', 'chrome', 'vazio'].map(async (ua) => [ua, (await this.probe(null, {}, ua).catch(() => ({ status: 0 }))).status] as const),
+    )
+    return { texto: r.map(([ua, st]) => `${ua}: ${st}`).join(' · '), algumPassa: r.some(([, st]) => st === 200) }
+  }
+
   /** Diagnostico: os primeiros bytes do video (o mesmo pedido que o download faz). */
   async probeStream(kind: 'movie' | 'series', id: number | string, ext: string) {
     const started = performance.now()

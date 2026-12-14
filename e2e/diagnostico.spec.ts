@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { login, seedSession } from './helpers'
+import { login, MOCK, seedSession } from './helpers'
 
 // App do Windows do Christian (09/10): nenhum canal carregava, o circulo de carregamento sumia e a tela ficava vazia
 // sem dizer nada. Agora: erro de verdade quando TODAS as categorias falham, e uma tela de diagnostico que mostra o que o
@@ -140,4 +140,18 @@ test('diagnostico: login 403 testa outros user agents', async ({ page }) => {
   await page.getByRole('button', { name: 'Testar agora' }).click()
   await page.getByRole('button', { name: /outros user agents/ }).click()
   await expect(page.getByText('vlc: 200 · okhttp: 403 · chrome: 403 · vazio: 403')).toBeVisible({ timeout: 30000 })
+})
+
+// Chris (14/12): sem conseguir logar nao da para abrir o Diagnostico; o erro do login ja traz o teste de user agents.
+test('login 403 mostra o teste de user agents na propria tela', async ({ page }) => {
+  await page.route(/api\/xtream/, (route) => {
+    const ua = new URL(route.request().url()).searchParams.get('ua')
+    return route.fulfill({ status: ua === 'vlc' ? 200 : 403, contentType: 'text/html', body: '403' })
+  })
+  await page.goto('/login')
+  await page.getByLabel('Endereço do servidor').fill(MOCK.baseUrl)
+  await page.getByLabel('Usuário', { exact: true }).fill(MOCK.username)
+  await page.getByLabel('Senha', { exact: true }).fill(MOCK.password)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByText(/Teste: vlc: 200 · okhttp: 403 · chrome: 403 · vazio: 403/)).toBeVisible({ timeout: 15000 })
 })
