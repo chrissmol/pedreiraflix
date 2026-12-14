@@ -29,6 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     # Sem limite, um passo travado (visto 3x em 14/12/2026 no download do navegador) deixava o CI parado por horas.
     timeout-minutes: 20
+    # Imagem oficial do Playwright (navegadores e bibliotecas ja instalados): o apt-get do --with-deps baixava 190 MB do
+    # espelho do Ubuntu, que em 14/12/2026 estava a ~1 min por pacote e travou o CI varias vezes. Versao = a do package-lock.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -55,24 +60,6 @@ jobs:
       - name: Proxy tests
         if: matrix.shard == 1
         run: npm run test:proxy
-
-      # Navegadores em cache (chave = versao do Playwright): o download era o passo que travava.
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-      # O que travava (14/12/2026) era o apt-get do --with-deps, nao o download: conexao do espelho parada, sem fim.
-      # Timeouts e tentativas do proprio apt cortam isso; se ainda assim passar de 4 min, mata o apt e tenta de novo.
-      - name: Install Playwright browsers
-        run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries
-          timeout 240 npx playwright install --with-deps chromium webkit || {
-            sudo pkill -9 -f 'apt|dpkg' || true
-            sudo dpkg --configure -a || true
-            timeout 240 npx playwright install --with-deps chromium webkit
-          }
 
       - name: E2E tests
         run: npx playwright test --shard=${{ matrix.shard }}/4
