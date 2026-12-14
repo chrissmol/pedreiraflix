@@ -142,7 +142,7 @@ export class XtreamClient implements ProviderClient {
       headers: { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password },
     })
     const text = await res.text()
-    return { status: res.status, type: res.headers.get('content-type') || '', ms: Math.round(performance.now() - started), bytes: text.length, text, retryAfter: res.headers.get('retry-after') }
+    return { status: res.status, type: res.headers.get('content-type') || '', ms: Math.round(performance.now() - started), bytes: text.length, text, retryAfter: res.headers.get('retry-after'), diag: res.headers.get('x-diag') }
   }
 
   /** Login 403 pelo Worker: repete com outros user agents. Todos 403 = o provedor barra o IP do Worker; so um passar = barra o user agent. */
@@ -153,9 +153,10 @@ export class XtreamClient implements ProviderClient {
     // Pagina simples (robots.txt) e corpo do 403: mostram se o bloqueio e do servidor inteiro e quem o devolve (nginx, Cloudflare...).
     const raiz = await this.probe(null, { path: 'robots.txt' }, 'chrome').catch(() => ({ status: 0 }))
     const extra = await Promise.all(['navegador', 'semcreds'].map(async (ua) => `${ua}: ${(await this.probe(null, {}, ua).catch(() => ({ status: 0 }))).status}`))
+    const via = (r[0][1] as { diag?: string | null }).diag
     const corpo = r[0][1].text.replace(/\s+/g, ' ').slice(0, 80)
     return {
-      texto: `${r.map(([ua, x]) => `${ua}: ${x.status}`).join(' · ')} · ${extra.join(' · ')} · robots.txt: ${raiz.status} · corpo: ${corpo || 'vazio'}`,
+      texto: `${r.map(([ua, x]) => `${ua}: ${x.status}`).join(' · ')} · ${extra.join(' · ')} · robots.txt: ${raiz.status} · corpo: ${corpo || 'vazio'}${via ? ` · relay: ${via}` : ' · relay: nao usado'}`,
       algumPassa: r.some(([, x]) => x.status === 200),
     }
   }
