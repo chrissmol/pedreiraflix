@@ -116,7 +116,26 @@ test('an existing saved account can be renamed from the login screen', async ({ 
   await page.getByRole('button', { name: 'Sair' }).click()
 
   await page.getByRole('button', { name: `Renomear conta ${MOCK.username}` }).click()
-  await page.getByPlaceholder(MOCK.username).fill('Servidor de teste')
-  await page.getByPlaceholder(MOCK.username).press('Enter')
+  await page.getByLabel('Nome (opcional)').fill('Servidor de teste')
+  await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByTestId('saved-accounts')).toContainText('Servidor de teste')
+})
+
+test('editing a saved account changes server/user/password, keeps its profiles, and refuses bad data', async ({ page }) => {
+  await login(page)
+  await page.getByRole('button', { name: 'Conta', exact: true }).click()
+  await page.getByRole('button', { name: 'Sair' }).click()
+
+  await page.getByRole('button', { name: `Renomear conta ${MOCK.username}` }).click()
+  // Senha errada: nada e gravado e o erro aparece.
+  await page.getByLabel('Senha', { exact: true }).fill('errada')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByTestId('edit-account').getByRole('alert')).toBeVisible()
+  // Dados certos, com servidor escrito de outro jeito: salva e o id da conta muda sem perder o perfil.
+  await page.getByLabel('Senha', { exact: true }).fill(MOCK.password)
+  await page.getByLabel('Endereço do servidor').fill('127.0.0.1:8790')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByTestId('saved-accounts')).toContainText('127.0.0.1:8790')
+  const profiles = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('iptv-profiles')!).state.byAccount))
+  expect(profiles).toEqual([`xtream|http://127.0.0.1:8790|${MOCK.username}`])
 })

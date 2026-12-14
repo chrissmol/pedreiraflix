@@ -41,6 +41,8 @@ interface ProfilesState {
   /** Creates a first profile named after the account's username if this account has none yet, and
    * always returns a valid active profile id. Safe to call on every login. */
   ensureProfile: (accId: string, defaultName: string) => string
+  /** Conta editada (servidor/usuario mudou): perfis e ajustes passam a valer sob o id novo. */
+  moveAccount: (fromId: string, toId: string) => void
   addProfile: (accId: string, name: string, color: string) => Profile
   removeProfile: (accId: string, profileId: string) => void
   renameProfile: (accId: string, profileId: string, name: string) => void
@@ -99,6 +101,14 @@ export const useProfilesStore = create<ProfilesState>()(
         set((state) => ({ byAccount: { ...state.byAccount, [accId]: { profiles: [profile], activeId: profile.id } } }))
         return profile.id
       },
+      moveAccount: (fromId, toId) =>
+        set((state) => {
+          const from = state.byAccount[fromId]
+          if (!from || fromId === toId) return state
+          const { [fromId]: _gone, ...rest } = state.byAccount
+          // Se o id novo ja tem perfis (conta que ja existia), eles ficam; so sai o antigo.
+          return { byAccount: { ...rest, [toId]: rest[toId]?.profiles.length ? rest[toId] : from } }
+        }),
       addProfile: (accId, name, color) => {
         const account = get().byAccount[accId] ?? { profiles: [], activeId: '' }
         const profile = { ...newProfile(name, account.profiles.length), color: color || newProfile(name, account.profiles.length).color }
