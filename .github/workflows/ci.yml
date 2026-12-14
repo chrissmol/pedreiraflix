@@ -27,6 +27,8 @@ jobs:
   e2e:
     name: e2e (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    # Sem limite, um passo travado (visto 3x em 14/12/2026 no download do navegador) deixava o CI parado por horas.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -54,8 +56,16 @@ jobs:
         if: matrix.shard == 1
         run: npm run test:proxy
 
+      # Navegadores em cache (chave = versao do Playwright): o download era o passo que travava.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Download travado vira falha em 4 min e uma segunda tentativa, em vez de ficar pendurado.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: timeout 240 npx playwright install --with-deps chromium webkit || timeout 240 npx playwright install --with-deps chromium webkit
 
       - name: E2E tests
         run: npx playwright test --shard=${{ matrix.shard }}/4
