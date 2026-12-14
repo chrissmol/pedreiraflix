@@ -57,6 +57,11 @@ jobs:
         run: npm run build
 
       # O Worker serve todo o video (proxy de API e stream) e nao tinha teste automatico nenhum.
+      # A imagem do Playwright nao traz o unzip, que tests/zip.test.mjs usa para conferir o zip (so 1 pacote pequeno).
+      - name: Install unzip
+        if: matrix.shard == 1
+        run: timeout 180 sh -c 'apt-get update -qq && apt-get install -y -qq unzip'
+
       - name: Proxy tests
         if: matrix.shard == 1
         run: npm run test:proxy
