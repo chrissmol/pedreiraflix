@@ -65,3 +65,13 @@ test('vercel: api/relay.js adapta req/res ao handler do relay', async () => {
   assert.equal(res.statusCode, 200)
   assert.equal(Buffer.concat(chunks).toString(), '{"user_info":{}}')
 })
+
+test('worker: /api/relay-check mostra direto e via relay sem credenciais', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  globalThis.fetch = async (url) => new Response(String(url).startsWith('https://r.') ? 'ok' : 'nao', { status: String(url).startsWith('https://r.') ? 401 : 403 })
+  const res = await worker.fetch(new Request('http://app/api/relay-check?base=http://trastcdn.online', { headers: { 'cf-connecting-ip': String(Math.random()) } }), { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' })
+  const j = await res.json()
+  assert.equal(j.relay, 'r.exemplo.vercel.app')
+  assert.equal(j.direto.status, 403)
+  assert.equal(j.viaRelay.status, 401)
+})
