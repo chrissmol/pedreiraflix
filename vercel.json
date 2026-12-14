@@ -1,0 +1,7 @@
+{
+  "regions": ["gru1"],
+  "functions": { "api/relay.js": { "maxDuration": 60 } },
+  "installCommand": "echo skip",
+  "buildCommand": "echo skip",
+  "outputDirectory": "relay/public"
+}
