@@ -159,6 +159,17 @@ export async function signIn(raw: XtreamCredentials, remember = true, label?: st
   ensureActiveProfile(creds)
 }
 
+/** Edita uma conta Xtream salva (apelido, servidor, usuario, senha). So grava depois do login com os dados novos
+ * dar certo; perfis migram para o id novo e, se era a conta em uso, a sessao passa para os dados novos. */
+export async function editXtreamAccount(old: SavedAccount, raw: XtreamCredentials, label: string): Promise<void> {
+  const creds: ProviderCredentials = { type: 'xtream', ...normalizeCredentials(raw) }
+  const { user, server } = await new XtreamClient(creds).login()
+  useAccountsStore.getState().replaceAccount(old.id, creds, label)
+  useProfilesStore.getState().moveAccount(old.id, accountId(creds))
+  const current = useAuthStore.getState().credentials
+  if (current && accountId(current) === old.id) useAuthStore.getState().setSession(creds, user, server, accountWarning(user))
+}
+
 /** Same as `signIn`, but for an M3U playlist instead of an Xtream panel — the text is fetched (link) or
  * read locally (file) once here, parsed, and the entries carried in the session/saved account from then
  * on, so playback never depends on a second fetch. */

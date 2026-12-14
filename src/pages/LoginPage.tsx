@@ -6,7 +6,7 @@ import { isTv } from '../lib/device'
 import { canNativeGet } from '../lib/nativeHttp'
 import { entrarComPareamento } from '../lib/pareamento'
 import { Calendar, Eye, EyeOff, FileArrowDown, ListIcon, Lock, Pencil, Shield, Trash, Tv, User } from '../components/icons'
-import { normalizeCredentials, signIn, signInM3u, signInSavedAccount } from '../lib/session'
+import { editXtreamAccount, normalizeCredentials, signIn, signInM3u, signInSavedAccount } from '../lib/session'
 import { GROUP_CODE_MSG, XtreamApiError, XtreamClient } from '../lib/xtream'
 import { type SavedAccount, useAccountsStore } from '../store/accounts'
 import { useAuthStore } from '../store/auth'
@@ -112,6 +112,11 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
+  // Editar conta Xtream: apelido, servidor, usuario e senha (o lapis do cartao da conta).
+  const [editForm, setEditForm] = useState({ baseUrl: '', username: '', password: '' })
+  const [editBusy, setEditBusy] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [editShowPw, setEditShowPw] = useState(false)
 
   if (hasSession && !busyId && !switching) return <Navigate to="/" replace />
 
@@ -165,6 +170,19 @@ export default function LoginPage() {
     setRenamingId(null)
   }
 
+  async function saveEdit(account: SavedAccount) {
+    setEditError(null)
+    setEditBusy(true)
+    try {
+      await editXtreamAccount(account, editForm, renameValue)
+      setRenamingId(null)
+    } catch (err) {
+      setEditError(loginErrorMessage(err))
+    } finally {
+      setEditBusy(false)
+    }
+  }
+
   const choosing = accounts.length > 0 && !showForm
   // TV: o QR e a primeira tela (cabe sem rolar, o formulario nao); "Digitar usuario e senha" abre o formulario de sempre.
   const qrScreen = isTv && !switching && !choosing && !manual && !pairOff
@@ -206,7 +224,46 @@ export default function LoginPage() {
               </p>
             )}
             {accounts.map((account) =>
-              renamingId === account.id ? (
+              renamingId === account.id && account.credentials.type === 'xtream' ? (
+                <form
+                  key={account.id}
+                  data-testid="edit-account"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void saveEdit(account)
+                  }}
+                  className="space-y-3 rounded-2xl border border-brand-500/40 bg-surface-container p-4 text-left"
+                >
+                  <Field id="edit-name" label="Nome (opcional)" icon={<Pencil className="h-5 w-5" />}>
+                    <input id="edit-name" autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} maxLength={30} className={inputClass} />
+                  </Field>
+                  <Field id="edit-server" label="Endereço do servidor" icon={<Tv className="h-5 w-5" />}>
+                    <input id="edit-server" value={editForm.baseUrl} onChange={(e) => setEditForm({ ...editForm, baseUrl: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={inputClass} />
+                  </Field>
+                  <Field id="edit-user" label="Usuário" icon={<User className="h-5 w-5" />}>
+                    <input id="edit-user" value={editForm.username} onChange={(e) => setEditForm({ ...editForm, username: e.target.value })} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={inputClass} />
+                  </Field>
+                  <Field id="edit-pass" label="Senha" icon={<Lock className="h-5 w-5" />}>
+                    <input id="edit-pass" type={editShowPw ? 'text' : 'password'} value={editForm.password} onChange={(e) => setEditForm({ ...editForm, password: e.target.value })} className={`${inputClass} pr-12`} />
+                    <button type="button" onClick={() => setEditShowPw(!editShowPw)} aria-label={editShowPw ? 'Ocultar senha' : 'Mostrar senha'} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-on-surface-muted hover:text-white">
+                      {editShowPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </Field>
+                  {editError && (
+                    <p role="alert" className="text-body-sm text-live">
+                      {editError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="submit" disabled={editBusy || !editForm.baseUrl.trim() || !editForm.username.trim() || !editForm.password} className="btn-primary h-12 flex-1 disabled:opacity-60">
+                      {editBusy ? 'Testando…' : 'Salvar'}
+                    </button>
+                    <button type="button" onClick={() => setRenamingId(null)} className="btn-secondary h-12 flex-1">
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              ) : renamingId === account.id ? (
                 <form
                   key={account.id}
                   onSubmit={(e) => {
@@ -256,10 +313,16 @@ export default function LoginPage() {
                   <button
                     onClick={() => {
                       setRenameValue(account.label ?? '')
+                      if (account.credentials.type === 'xtream') {
+                        const { baseUrl, username, password } = account.credentials
+                        setEditForm({ baseUrl, username, password })
+                        setEditError(null)
+                        setEditShowPw(false)
+                      }
                       setRenamingId(account.id)
                     }}
                     aria-label={`Renomear conta ${accountLabel(account)}`}
-                    title="Renomear"
+                    title="Editar conta"
                     className="shrink-0 rounded-2xl border border-outline-soft bg-surface-container px-3 text-on-surface-muted transition-colors hover:border-outline-strong hover:text-white sm:px-3.5"
                   >
                     <Pencil className="h-4 w-4" />

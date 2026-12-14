@@ -30,6 +30,8 @@ interface AccountsState {
   saveAccount: (creds: ProviderCredentials, label?: string, entries?: M3uEntry[]) => void
   removeAccount: (id: string) => void
   renameAccount: (id: string, label: string) => void
+  /** Troca servidor/usuario/senha de uma conta salva (o id acompanha servidor+usuario). */
+  replaceAccount: (oldId: string, credentials: ProviderCredentials, label: string) => void
 }
 
 export const useAccountsStore = create<AccountsState>()(
@@ -54,6 +56,13 @@ export const useAccountsStore = create<AccountsState>()(
         deleteEntries(id)
         set((state) => ({ accounts: state.accounts.filter((a) => a.id !== id) }))
       },
+      replaceAccount: (oldId, credentials, label) =>
+        set((state) => {
+          const id = accountId(credentials)
+          const old = state.accounts.find((a) => a.id === oldId)
+          const entry: SavedAccount = { ...old, id, credentials, label: label.trim() || undefined, lastUsedAt: old?.lastUsedAt ?? Date.now() }
+          return { accounts: state.accounts.flatMap((a) => (a.id === oldId ? [entry] : a.id === id ? [] : [a])) }
+        }),
       renameAccount: (id, label) =>
         set((state) => ({
           accounts: state.accounts.map((a) => (a.id === id ? { ...a, label: label.trim() || undefined } : a)),
