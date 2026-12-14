@@ -38,7 +38,20 @@ test('worker: com RELAY_URL o pedido ao provedor sai pelo relay; sem ela, direto
       headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
     })
   assert.equal((await worker.fetch(pedido(), { RELAY_URL: 'https://r.exemplo.deno.dev/' })).status, 200)
-  assert.match(calls[0], /^https:\/\/r\.exemplo\.deno\.dev\/\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
+  assert.match(calls[0], /^https:\/\/r\.exemplo\.deno\.dev\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
   await worker.fetch(pedido(), {})
   assert.match(calls[1], /^http:\/\/drextcdn\.online\/player_api\.php/)
+})
+
+test('vercel: api/relay.js adapta req/res ao handler do relay', async () => {
+  const { default: vercel } = await import('../../api/relay.js')
+  globalThis.fetch = async () => new Response('{"user_info":{}}', { status: 200, headers: { 'content-type': 'application/json' } })
+  const sent = []
+  const res = Object.assign(new (await import('node:stream')).PassThrough(), { setHeader: (k, v) => sent.push([k, v]) })
+  const chunks = []
+  res.on('data', (c) => chunks.push(c))
+  await vercel({ url: `/api/relay?u=${encodeURIComponent('http://drexadn.online/player_api.php')}`, method: 'GET', headers: { host: 'x.vercel.app' } }, res)
+  await new Promise((r) => res.on('end', r))
+  assert.equal(res.statusCode, 200)
+  assert.equal(Buffer.concat(chunks).toString(), '{"user_info":{}}')
 })

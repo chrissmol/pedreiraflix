@@ -155,7 +155,7 @@ async function fetchFollowing(target, init) {
     const reach = new URL(url)
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
     const res = relayUrl
-      ? await fetch(`${relayUrl}/?u=${encodeURIComponent(url)}`, { ...init, redirect: 'manual' })
+      ? await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, redirect: 'manual' })
       : await fetch(reach, { ...init, redirect: 'manual' })
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
