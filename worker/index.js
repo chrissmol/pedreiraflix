@@ -22,6 +22,8 @@ const DIAG_UAS = {
   chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
   vazio: '',
 }
+// Cabecalhos de navegador (Accept, idioma): o 403 pode depender deles e nao so do user agent.
+const DIAG_NAVEGADOR = { 'user-agent': DIAG_UAS.chrome, accept: 'application/json, text/plain, */*', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8', 'accept-encoding': 'identity' }
 
 // Applied to every response this Worker returns (site and API alike). No inline <script> exists in the
 // build (Vite emits external, hashed <script type="module"> files) other than the ::cue subtitle style
@@ -177,11 +179,12 @@ async function xtream(request, url) {
     return new Response('invalid base url', { status: 400 })
   }
   if (!isAllowed(target)) return new Response('host not allowed', { status: 403 })
+  if (q.get('ua') === 'semcreds') { q.delete('username'); q.delete('password') } // diagnostico: o 403 vem antes de checar a conta?
   for (const [k, v] of q) if (k !== 'base' && k !== 'path') target.searchParams.set(k, v)
   try {
     const diagUa = DIAG_UAS[q.get('ua')]
     target.searchParams.delete('ua')
-    const up = await fetchFollowing(target, { headers: diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
+    const up = await fetchFollowing(target, { headers: q.get('ua') === 'navegador' ? DIAG_NAVEGADOR : diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
     const headers = { 'content-type': up.headers.get('content-type') || 'application/json' }
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')

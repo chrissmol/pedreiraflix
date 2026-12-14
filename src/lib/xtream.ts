@@ -125,9 +125,10 @@ export class XtreamClient implements ProviderClient {
     )
     // Pagina simples (robots.txt) e corpo do 403: mostram se o bloqueio e do servidor inteiro e quem o devolve (nginx, Cloudflare...).
     const raiz = await this.probe(null, { path: 'robots.txt' }, 'chrome').catch(() => ({ status: 0 }))
+    const extra = await Promise.all(['navegador', 'semcreds'].map(async (ua) => `${ua}: ${(await this.probe(null, {}, ua).catch(() => ({ status: 0 }))).status}`))
     const corpo = r[0][1].text.replace(/\s+/g, ' ').slice(0, 80)
     return {
-      texto: `${r.map(([ua, x]) => `${ua}: ${x.status}`).join(' · ')} · robots.txt: ${raiz.status} · corpo: ${corpo || 'vazio'}`,
+      texto: `${r.map(([ua, x]) => `${ua}: ${x.status}`).join(' · ')} · ${extra.join(' · ')} · robots.txt: ${raiz.status} · corpo: ${corpo || 'vazio'}`,
       algumPassa: r.some(([, x]) => x.status === 200),
     }
   }
