@@ -6,6 +6,8 @@ const ask = (u, init) => globalThis.__relayHandler(new Request(`http://relay/?u=
 
 test('relay: recusa metodo, host fora da lista e https', async () => {
   assert.equal((await ask('http://drextcdn.online/x', { method: 'POST' })).status, 405)
+  globalThis.fetch = async () => new Response('ok')
+  assert.equal((await ask('http://trastcdn.online/x')).status, 200)
   assert.equal((await ask('http://evil.example/x')).status, 403)
   assert.equal((await ask('http://drextcdn.online.evil.example/x')).status, 403)
   assert.equal((await ask('https://drextcdn.online/x')).status, 403)

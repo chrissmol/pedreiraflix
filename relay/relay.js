@@ -1,7 +1,7 @@
 // Relay do provedor (Deno Deploy ou qualquer host fora da Cloudflare). O provedor barra o IP de saida da Cloudflare
 // (provado em 14/12/2026: o mesmo codigo logou saindo de casa e deu 403 pelo Worker). O Worker manda cada pedido ao
 // provedor para ca (RELAY_URL) e o relay o repete de outro IP. So GET, so os dominios do provedor.
-const HOSTS = /^(drextcdn|drexadn|quarvixel)\.online$/i
+const HOSTS = /^(drextcdn|drexadn|quarvixel|trastcdn)\.online$/i
 const PASS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'retry-after', 'location']
 
 async function handler(request) {
