@@ -144,7 +144,7 @@ const MAX_REDIRECTS = 5
 // Respostas que vieram depois de seguir um redirecionamento (ver stream()).
 const followed = new WeakSet()
 
-// RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare, entao o pedido ao provedor sai por um relay
+// RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
 let relayUrl = ''
 
@@ -154,9 +154,12 @@ async function fetchFollowing(target, init) {
     if (!isAllowed(url)) return new Response('host not allowed', { status: 403 })
     const reach = new URL(url)
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
-    const res = relayUrl
-      ? await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, redirect: 'manual' })
-      : await fetch(reach, { ...init, redirect: 'manual' })
+    let res = await fetch(reach, { ...init, redirect: 'manual' })
+    // 403 direto + relay configurado: o provedor barra o IP da Cloudflare, tenta de novo pelo relay (so quem e barrado paga o desvio).
+    if (res.status === 403 && relayUrl) {
+      res.body?.cancel()
+      res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, redirect: 'manual' })
+    }
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
       if (hop > 0) followed.add(res)

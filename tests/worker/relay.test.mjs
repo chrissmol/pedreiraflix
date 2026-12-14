@@ -6,6 +6,8 @@ const ask = (u, init) => globalThis.__relayHandler(new Request(`http://relay/?u=
 
 test('relay: recusa metodo, host fora da lista e https', async () => {
   assert.equal((await ask('http://drextcdn.online/x', { method: 'POST' })).status, 405)
+  globalThis.fetch = async () => new Response('ok')
+  assert.equal((await ask('http://trastcdn.online/x')).status, 200)
   assert.equal((await ask('http://evil.example/x')).status, 403)
   assert.equal((await ask('http://drextcdn.online.evil.example/x')).status, 403)
   assert.equal((await ask('https://drextcdn.online/x')).status, 403)
@@ -26,21 +28,29 @@ test('relay: repete o pedido com user agent e range e devolve status e cabecalho
   assert.equal(res.headers.get('set-cookie'), null)
 })
 
-test('worker: com RELAY_URL o pedido ao provedor sai pelo relay; sem ela, direto', async () => {
+test('worker: com RELAY_URL, 403 direto cai no relay; 200 direto nao usa o relay', async () => {
   const { default: worker } = await import('../../worker/index.js')
+  let direto = 403
   const calls = []
   globalThis.fetch = async (url) => {
     calls.push(String(url))
-    return Response.json({ user_info: { auth: 1 } })
+    return String(url).startsWith('http://drextcdn') && direto === 403 ? new Response('403', { status: 403 }) : Response.json({ user_info: { auth: 1 } })
   }
   const pedido = () =>
     new Request('http://app/api/xtream?base=http://drextcdn.online&path=player_api.php', {
       headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
     })
-  assert.equal((await worker.fetch(pedido(), { RELAY_URL: 'https://r.exemplo.deno.dev/' })).status, 200)
-  assert.match(calls[0], /^https:\/\/r\.exemplo\.deno\.dev\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
-  await worker.fetch(pedido(), {})
-  assert.match(calls[1], /^http:\/\/drextcdn\.online\/player_api\.php/)
+  const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay/' }
+  assert.equal((await worker.fetch(pedido(), env)).status, 200)
+  assert.match(calls[0], /^http:\/\/drextcdn\.online\/player_api\.php/)
+  assert.match(calls[1], /^https:\/\/r\.exemplo\.vercel\.app\/api\/relay\?u=http%3A%2F%2Fdrextcdn\.online%2Fplayer_api\.php/)
+  calls.length = 0
+  direto = 200
+  assert.equal((await worker.fetch(pedido(), env)).status, 200)
+  assert.equal(calls.length, 1)
+  calls.length = 0
+  assert.equal((await worker.fetch(pedido(), {})).status, 200) // sem RELAY_URL: so direto
+  assert.equal(calls.length, 1)
 })
 
 test('vercel: api/relay.js adapta req/res ao handler do relay', async () => {
