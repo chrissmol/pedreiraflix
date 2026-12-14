@@ -46,6 +46,7 @@ test('worker: com RELAY_URL, 403 direto cai no relay; 200 direto nao usa o relay
   const r1 = await worker.fetch(pedido(), env)
   assert.equal(r1.status, 200)
   assert.equal(r1.headers.get('x-via'), 'relay')
+  assert.equal(r1.headers.get('x-diag'), 'direto=403;relay=200')
   assert.equal(uas[0], 'Mozilla/5.0') // direto: como sempre
   assert.match(uas[1], /Chrome\//) // pelo relay: user agent de navegador
   assert.match(calls[0], /^http:\/\/drextcdn\.online\/player_api\.php/)

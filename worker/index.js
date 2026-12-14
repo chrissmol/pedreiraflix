@@ -143,7 +143,7 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const MAX_REDIRECTS = 5
 // Respostas que vieram depois de seguir um redirecionamento (ver stream()).
 const followed = new WeakSet()
-const viaRelay = new WeakSet()
+const viaRelay = new WeakMap() // resposta vinda do relay -> texto de diagnostico (header x-diag)
 
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
@@ -163,7 +163,9 @@ async function fetchFollowing(target, init) {
       const h = new Headers(init.headers)
       if (h.get('user-agent') === UPSTREAM_HEADERS['user-agent']) h.set('user-agent', DIAG_UAS.chrome)
       res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, headers: h, redirect: 'manual' })
-      viaRelay.add(res)
+      // So para diagnostico (tela de erro do login): o 403 que volta e do provedor (nginx) ou do relay/Vercel?
+      const corpo = res.status === 403 ? (await res.clone().text().catch(() => '')).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '').slice(0, 60) : ''
+      viaRelay.set(res, `direto=403;relay=${res.status}${corpo ? `;corpo=${corpo}` : ''}`)
     }
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
@@ -203,7 +205,7 @@ async function xtream(request, url) {
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')
     if (retryAfter) headers['retry-after'] = retryAfter
-    if (viaRelay.has(up)) headers['x-via'] = 'relay' // diagnostico: mostra na aba Rede se o 403 veio depois do desvio pelo relay
+    if (viaRelay.has(up)) { headers['x-via'] = 'relay'; headers['x-diag'] = viaRelay.get(up) } // diagnostico: o que o desvio pelo relay devolveu
     return new Response(up.body, { status: up.status, headers })
   } catch {
     return Response.json({ error: 'upstream fetch failed' }, { status: 502 })
