@@ -63,9 +63,16 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      # Download travado vira falha em 4 min e uma segunda tentativa, em vez de ficar pendurado.
+      # O que travava (14/12/2026) era o apt-get do --with-deps, nao o download: conexao do espelho parada, sem fim.
+      # Timeouts e tentativas do proprio apt cortam isso; se ainda assim passar de 4 min, mata o apt e tenta de novo.
       - name: Install Playwright browsers
-        run: timeout 240 npx playwright install --with-deps chromium webkit || timeout 240 npx playwright install --with-deps chromium webkit
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries
+          timeout 240 npx playwright install --with-deps chromium webkit || {
+            sudo pkill -9 -f 'apt|dpkg' || true
+            sudo dpkg --configure -a || true
+            timeout 240 npx playwright install --with-deps chromium webkit
+          }
 
       - name: E2E tests
         run: npx playwright test --shard=${{ matrix.shard }}/4
