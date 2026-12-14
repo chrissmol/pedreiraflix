@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { limparEAtualizar } from '../lib/cache'
 import { isTv } from '../lib/device'
 import { routeToStereo } from '../components/useVideoPlayerEffects'
+import { canNativeGet, nativeGet } from '../lib/nativeHttp'
 import { supportsNativeHls } from '../components/videoPlayerUtils'
 
 // Diagnostico de conexao (menu da conta): roda as mesmas chamadas que o app faz e mostra o que ESTE aparelho recebe,
@@ -95,8 +96,20 @@ export default function DiagnosticPage() {
       const r = await client.probe(null)
       loginText = r.text
       const d = json(r.text)
-      return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${pagina(r.text, r.type) && r.status !== 429 ? ` · PÁGINA: ${r.text.slice(0, 80)}` : ''}` }
+      return { ok: r.status === 200 && !!d?.user_info, detalhe: `${resumo(r)}${r.status !== 200 && r.text ? ` · CORPO: ${r.text.replace(/\s+/g, ' ').slice(0, 120)}` : ''}` }
     })
+    // Mesmo pedido feito pelo aparelho, sem o Worker (APK e app do Windows). Se este passar e o de cima der 403, o
+    // provedor recusa o Worker da Cloudflare; se os dois derem 403, ele recusa tudo.
+    if (canNativeGet()) {
+      await passo('Login direto (sem o Worker)', async () => {
+        const started = performance.now()
+        const r = await nativeGet(client.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
+        if (!r) return { ok: false, detalhe: 'Sem HTTP nativo neste aparelho.' }
+        const d = json(r.body)
+        const ms = Math.round(performance.now() - started)
+        return { ok: r.status === 200 && !!d?.user_info, detalhe: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${ms} ms · ${r.body.length} bytes${r.status !== 200 ? ` · CORPO: ${r.body.replace(/\s+/g, ' ').slice(0, 120)}` : ''}` }
+      })
+    }
     // O limite de telas do provedor: quando esta cheio ele recusa video (HTTP 403) e o app mostra "sua conta ja esta
     // tocando em outro aparelho" — mesmo sem ninguem assistindo, porque conexoes abandonadas contam por alguns
     // minutos (relato do Christian, 09/10: nenhum canal carregava e o download falhava).

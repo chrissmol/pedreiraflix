@@ -106,6 +106,12 @@ export class XtreamClient implements ProviderClient {
     this.creds = creds
   }
 
+  /** Diagnostico: o login com a senha na URL, para o teste direto (sem o Worker) do APK e do app do Windows. */
+  directLoginUrl() {
+    const { baseUrl, username, password } = this.creds
+    return `${baseUrl.replace(/\/+$/, '')}/player_api.php?${new URLSearchParams({ username, password })}`
+  }
+
   /** Diagnostico (tela /diagnostico): uma chamada ao provedor SEM interpretar a resposta — status, tipo, tempo e o
    * comeco do corpo, para ver o que um aparelho de verdade recebe. */
   async probe(action: string | null, params: Record<string, string> = {}) {
