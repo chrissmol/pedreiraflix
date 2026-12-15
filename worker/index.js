@@ -148,6 +148,7 @@ const viaRelay = new WeakMap() // resposta vinda do relay -> texto de diagnostic
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
 let relayUrl = ''
+const RELAY_TENTATIVAS = 4
 
 async function fetchFollowing(target, init) {
   let url = new URL(target)
@@ -162,10 +163,20 @@ async function fetchFollowing(target, init) {
       // O relay sai de IP de datacenter da Vercel; o "Mozilla/5.0" pelado e o que o provedor mais barra, o do navegador do Chris passou.
       const h = new Headers(init.headers)
       if (h.get('user-agent') === UPSTREAM_HEADERS['user-agent']) h.set('user-agent', DIAG_UAS.chrome)
-      res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, headers: h, redirect: 'manual' })
-      // So para diagnostico (tela de erro do login): o 403 que volta e do provedor (nginx) ou do relay/Vercel?
-      const corpo = res.status === 403 ? (await res.clone().text().catch(() => '')).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '').slice(0, 60) : ''
-      viaRelay.set(res, `direto=403;relay=${res.status}${corpo ? `;corpo=${corpo}` : ''}`)
+      // Cada chamada ao relay pode sair de um IP diferente da Vercel e o provedor so barra alguns (visto em 14/12/2026:
+      // o login deu 403 e as 5 sondagens seguintes deram 200): em 403 repete pelo relay, ate 4 vezes.
+      let tentativas = 0
+      let corpo = ''
+      do {
+        if (tentativas) await new Promise((r) => setTimeout(r, 150))
+        tentativas++
+        res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, headers: h, redirect: 'manual' })
+        if (res.status !== 403) break
+        // So para diagnostico (tela de erro do login): o 403 que volta e do provedor (nginx) ou do relay/Vercel?
+        corpo = (await res.clone().text().catch(() => '')).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '').slice(0, 60)
+        if (tentativas < RELAY_TENTATIVAS) res.body?.cancel()
+      } while (tentativas < RELAY_TENTATIVAS)
+      viaRelay.set(res, `direto=403;relay=${res.status};tentativas=${tentativas}${corpo ? `;corpo=${corpo}` : ''}`)
     }
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
