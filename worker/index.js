@@ -148,7 +148,7 @@ const viaRelay = new WeakMap() // resposta vinda do relay -> texto de diagnostic
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
 let relayUrl = ''
-const RELAY_TENTATIVAS = 4
+const RELAY_TENTATIVAS = 8
 
 async function fetchFollowing(target, init) {
   let url = new URL(target)
@@ -164,11 +164,11 @@ async function fetchFollowing(target, init) {
       const h = new Headers(init.headers)
       if (h.get('user-agent') === UPSTREAM_HEADERS['user-agent']) h.set('user-agent', DIAG_UAS.chrome)
       // Cada chamada ao relay pode sair de um IP diferente da Vercel e o provedor so barra alguns (visto em 14/12/2026:
-      // o login deu 403 e as 5 sondagens seguintes deram 200): em 403 repete pelo relay, ate 4 vezes.
+      // o login deu 403 e as 5 sondagens seguintes deram 200): em 403 repete pelo relay, ate 8 vezes (x-diag de 15/12: 1a tentativa 403, 2a 200).
       let tentativas = 0
       let corpo = ''
       do {
-        if (tentativas) await new Promise((r) => setTimeout(r, 150))
+        if (tentativas) await new Promise((r) => setTimeout(r, 150 * tentativas))
         tentativas++
         res = await fetch(`${relayUrl}?u=${encodeURIComponent(url)}`, { ...init, headers: h, redirect: 'manual' })
         if (res.status !== 403) break
