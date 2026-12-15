@@ -238,6 +238,8 @@ export class XtreamClient implements ProviderClient {
     }
     // 401 do nosso Worker ("codigo do grupo") nao e recusa do provedor: o login nao pode acusar o provedor por isso.
     if (res.status === 401 && (await res.clone().text()).includes('codigo do grupo')) throw new XtreamApiError(GROUP_CODE_MSG, 401)
+    // Diagnostico do desvio pelo relay: o x-diag (tentativas, status do relay) sai no console, sem usuario nem senha.
+    if (res.status === 403) console.warn('[xtream 403]', action ?? 'login', params.category_id ?? '', res.headers.get('x-diag') ?? 'sem x-diag')
     if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status)
     const text = await res.text()
     // Bloqueio/erro do provedor ou do Cloudflare dele vem como pagina com status 200: sem isto o app falhava em
