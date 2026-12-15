@@ -46,7 +46,7 @@ test('worker: com RELAY_URL, 403 direto cai no relay; 200 direto nao usa o relay
   const r1 = await worker.fetch(pedido(), env)
   assert.equal(r1.status, 200)
   assert.equal(r1.headers.get('x-via'), 'relay')
-  assert.equal(r1.headers.get('x-diag'), 'direto=403;relay=200')
+  assert.equal(r1.headers.get('x-diag'), 'direto=403;relay=200;tentativas=1')
   assert.equal(uas[0], 'Mozilla/5.0') // direto: como sempre
   assert.match(uas[1], /Chrome\//) // pelo relay: user agent de navegador
   assert.match(calls[0], /^http:\/\/drextcdn\.online\/player_api\.php/)
@@ -81,4 +81,30 @@ test('worker: /api/relay-check mostra direto e via relay sem credenciais', async
   assert.equal(j.relay, 'r.exemplo.vercel.app')
   assert.equal(j.direto.status, 403)
   assert.equal(j.viaRelay.status, 401)
+})
+
+test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desiste na 4a', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  let relay403 = 2
+  let relayCalls = 0
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('http://')) return new Response('403', { status: 403 })
+    relayCalls++
+    return relayCalls <= relay403 ? new Response('403 Forbidden', { status: 403 }) : Response.json({ user_info: { auth: 1 } })
+  }
+  const pedido = () =>
+    new Request('http://app/api/xtream?base=http://drextcdn.online&path=player_api.php', {
+      headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
+    })
+  const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' }
+  const ok = await worker.fetch(pedido(), env)
+  assert.equal(ok.status, 200)
+  assert.equal(relayCalls, 3)
+  assert.match(ok.headers.get('x-diag'), /relay=200;tentativas=3/)
+  relayCalls = 0
+  relay403 = 99
+  const ruim = await worker.fetch(pedido(), env)
+  assert.equal(ruim.status, 403)
+  assert.equal(relayCalls, 4)
+  assert.match(ruim.headers.get('x-diag'), /tentativas=4;corpo=403 Forbidden/)
 })
