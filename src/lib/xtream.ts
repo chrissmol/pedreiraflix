@@ -58,6 +58,8 @@ export function liveLogo(url: string | null | undefined): string | null {
 
 // O que o app baixa em massa sozinho (listas de cada categoria e guia). Todo o resto — detalhes de filme e
 // serie, login, listas de categorias — e alguem esperando na tela, e fura a fila (ver requestQueue.ts).
+const RECUSA_MS = 10_000
+const recusas = new Map<string, number>() // pedido -> ate quando nao repete
 const BACKGROUND_ACTIONS = new Set(['get_vod_streams', 'get_series', 'get_live_streams', 'get_short_epg', 'get_simple_data_table'])
 
 // Codigo cifrado que substitui usuario e senha nas URLs de video (ver worker/streamSession.js). Guardado no
@@ -218,6 +220,9 @@ export class XtreamClient implements ProviderClient {
       ...(action ? { action } : {}),
       ...params,
     })
+    // Recusa (403) recente do mesmo pedido: telas diferentes pedem a mesma categoria logo apos a falha; repetir so gasta a cota do provedor.
+    const recusaKey = action ? `${this.creds.baseUrl}|${query.toString()}` : null
+    if (recusaKey && (recusas.get(recusaKey) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403)
     const headers = { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password }
     const res = await xtreamQueue.schedule(
       () => fetch(`/api/xtream?${query.toString()}`, { headers }),
@@ -239,6 +244,7 @@ export class XtreamClient implements ProviderClient {
     // 401 do nosso Worker ("codigo do grupo") nao e recusa do provedor: o login nao pode acusar o provedor por isso.
     if (res.status === 401 && (await res.clone().text()).includes('codigo do grupo')) throw new XtreamApiError(GROUP_CODE_MSG, 401)
     // Diagnostico do desvio pelo relay: o x-diag (tentativas, status do relay) sai no console, sem usuario nem senha.
+    if (res.status === 403 && recusaKey) recusas.set(recusaKey, Date.now() + RECUSA_MS)
     if (res.status === 403) console.warn('[xtream 403]', action ?? 'login', params.category_id ?? '', res.headers.get('x-diag') ?? 'sem x-diag')
     if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status)
     const text = await res.text()
