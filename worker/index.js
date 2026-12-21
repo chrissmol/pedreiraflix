@@ -192,10 +192,45 @@ async function fetchFollowing(target, init) {
   }
 }
 
+// Listas grandes (categorias e itens): o app baixa dezenas por abertura e o provedor barra parte dos pedidos (403).
+// Guardadas no cache da Cloudflare por conta (hash de host+usuario+senha, a senha nunca e gravada): 5 min valem como
+// frescas (nem pergunta ao provedor); ate 24 h servem de reserva quando o provedor recusa.
+const LISTAS = new Set(['get_vod_categories', 'get_series_categories', 'get_live_categories', 'get_vod_streams', 'get_series', 'get_live_streams'])
+const FRESCA_MS = 300_000
+function listaCache(q, target) {
+  const cache = globalThis.caches?.default
+  if (!cache || q.has('ua') || !LISTAS.has(q.get('action')) || !q.get('username')) return null
+  let chave
+  const pronta = async () => {
+    if (chave) return chave
+    const raw = new TextEncoder().encode(`${target.origin}\0${q.get('username')}\0${q.get('password')}`)
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map((b) => b.toString(16).padStart(2, '0')).join('')
+    const p = new URLSearchParams(target.searchParams)
+    p.delete('username')
+    p.delete('password')
+    p.sort()
+    return (chave = new Request(`https://xtream.cache/v1/${h}?${p}`))
+  }
+  return {
+    async get() {
+      const hit = await cache.match(await pronta()).catch(() => null)
+      if (!hit) return null
+      const em = Number(hit.headers.get('x-guardado-em')) || 0
+      return {
+        fresca: Date.now() - em < FRESCA_MS,
+        resposta: (estado) => new Response(hit.body, { headers: { 'content-type': hit.headers.get('content-type') || 'application/json', 'x-cache': estado } }),
+      }
+    },
+    async put(texto, tipo) {
+      await cache.put(await pronta(), new Response(texto, { headers: { 'content-type': tipo, 'cache-control': 'public, max-age=86400', 'x-guardado-em': String(Date.now()) } })).catch(() => {})
+    },
+  }
+}
+
 // Usuario e senha chegam SO em cabecalhos (x-xtream-username/password), fora da URL — a URL aparece no console,
 // na aba Rede e no wrangler tail. A query com credenciais ja nao e aceita: o app sempre carrega o HTML novo
 // do servidor (service worker network-first), entao nao sobra versao antiga que ainda a use.
-async function xtream(request, url) {
+async function xtream(request, url, ctx) {
   const q = new URLSearchParams(url.searchParams)
   q.delete('username')
   q.delete('password')
@@ -215,12 +250,26 @@ async function xtream(request, url) {
   try {
     const diagUa = DIAG_UAS[q.get('ua')]
     target.searchParams.delete('ua')
+    const lista = listaCache(q, target)
+    const guardada = lista && (await lista.get())
+    if (guardada?.fresca) return guardada.resposta('hit')
     const up = await fetchFollowing(target, { headers: q.get('ua') === 'navegador' ? DIAG_NAVEGADOR : diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
     const headers = { 'content-type': up.headers.get('content-type') || 'application/json' }
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')
     if (retryAfter) headers['retry-after'] = retryAfter
     if (viaRelay.has(up)) { headers['x-via'] = 'relay'; headers['x-diag'] = viaRelay.get(up) } // diagnostico: o que o desvio pelo relay devolveu
+    // Recusa/queda do provedor com copia antiga guardada: serve a copia (o catalogo quase nao muda em 24 h).
+    if (!up.ok && guardada) { up.body?.cancel(); return guardada.resposta('stale') }
+    if (up.ok && lista) {
+      const texto = await up.text()
+      if (/^\s*[[{]/.test(texto)) {
+        const gravar = lista.put(texto, headers['content-type'])
+        if (ctx?.waitUntil) ctx.waitUntil(gravar)
+        else await gravar
+      }
+      return new Response(texto, { status: up.status, headers })
+    }
     return new Response(up.body, { status: up.status, headers })
   } catch {
     return Response.json({ error: 'upstream fetch failed' }, { status: 502 })
@@ -1034,7 +1083,7 @@ export default {
     if (url.pathname === '/api/xtream') {
       // Catalog/EPG/login calls: normal browsing is a handful of these at a time, not a sustained burst.
       if (isRateLimited(ip, 'xtream', 300, 10_000)) return withSecurityHeaders(new Response('rate limited', { status: 429 }))
-      return withSecurityHeaders(await xtream(request, url))
+      return withSecurityHeaders(await xtream(request, url, ctx))
     }
     if (url.pathname === '/api/session' && request.method === 'POST') {
       if (isRateLimited(ip, 'xtream', 300, 10_000)) return withSecurityHeaders(new Response('rate limited', { status: 429 }))
