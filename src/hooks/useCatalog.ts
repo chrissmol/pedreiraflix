@@ -67,6 +67,8 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
     return await fn()
   } catch (err) {
     if (retries <= 0) throw err
+    // 401/403: o servidor ja repetiu por conta propria (Worker -> relay, ate 5x); repetir aqui so multiplica os pedidos a conta.
+    if (err instanceof XtreamApiError && (err.status === 401 || err.status === 403)) throw err
     // Back off longer on a 429 (rate limited) than on a generic failure,
     // since retrying immediately just gets rate limited again.
     const isRateLimited = err instanceof XtreamApiError && err.status === 429
@@ -146,18 +148,31 @@ function useCategorizedCatalog<T>(
           timer ??= setTimeout(flush, FLUSH_MS)
         }
 
+        // Disjuntor: o provedor recusando (403) varias categorias seguidas sem nenhuma dar certo e bloqueio da conta/IP,
+        // nao de uma categoria. Continuar pedindo as dezenas restantes so demora e piora; para e mostra o erro na hora.
+        let okCount = 0
+        let blockedStreak = 0
+        let tripped: string | null = null
         const tasks = categories.map((category) => async () => {
+          if (tripped) {
+            update(category.categoryId, { loading: false, error: tripped })
+            return
+          }
           try {
             const raw = await cached(`${kind}:items:${category.categoryId}`, () =>
               withRetry(() => loadItemsForCategory(client, category.categoryId)),
             )
             // Canal com o mesmo nome pode ser um reserva: so filmes e series juntam versoes.
+            okCount++
+            blockedStreak = 0
             const items = kind === 'live' ? raw : (mergeVersions(raw as Movie[]) as T[])
             if (cancelled || myRequest !== requestId.current) return
             update(category.categoryId, { items, loading: false })
           } catch (err) {
             if (cancelled || myRequest !== requestId.current) return
-            update(category.categoryId, { loading: false, error: friendlyCatalogError(err) })
+            const msg = friendlyCatalogError(err)
+            update(category.categoryId, { loading: false, error: msg })
+            if (err instanceof XtreamApiError && err.status === 403 && ++blockedStreak >= 4 && okCount === 0) tripped = msg
           }
         })
 
