@@ -148,7 +148,9 @@ const viaRelay = new WeakMap() // resposta vinda do relay -> texto de diagnostic
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
 let relayUrl = ''
-const RELAY_TENTATIVAS = 8
+const RELAY_TENTATIVAS = 5
+// Host que ja deu 403 direto: por 10 min vai direto pelo relay (poupa 1 pedido por chamada ao provedor). Vale por isolate.
+const diretoBarrado = new Map()
 
 async function fetchFollowing(target, init) {
   let url = new URL(target)
@@ -156,10 +158,12 @@ async function fetchFollowing(target, init) {
     if (!isAllowed(url)) return new Response('host not allowed', { status: 403 })
     const reach = new URL(url)
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
-    let res = await fetch(reach, { ...init, redirect: 'manual' })
+    const pulaDireto = relayUrl && (diretoBarrado.get(url.hostname) ?? 0) > Date.now()
+    let res = pulaDireto ? new Response(null, { status: 403 }) : await fetch(reach, { ...init, redirect: 'manual' })
     // 403 direto + relay configurado: o provedor barra o IP da Cloudflare, tenta de novo pelo relay (so quem e barrado paga o desvio).
     if (res.status === 403 && relayUrl) {
       res.body?.cancel()
+      if (!pulaDireto) diretoBarrado.set(url.hostname, Date.now() + 600_000)
       // O relay sai de IP de datacenter da Vercel; o "Mozilla/5.0" pelado e o que o provedor mais barra, o do navegador do Chris passou.
       const h = new Headers(init.headers)
       if (h.get('user-agent') === UPSTREAM_HEADERS['user-agent']) h.set('user-agent', DIAG_UAS.chrome)

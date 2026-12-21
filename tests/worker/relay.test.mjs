@@ -83,7 +83,7 @@ test('worker: /api/relay-check mostra direto e via relay sem credenciais', async
   assert.equal(j.viaRelay.status, 401)
 })
 
-test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desiste na 8a', async () => {
+test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desiste na 5a', async () => {
   const { default: worker } = await import('../../worker/index.js')
   let relay403 = 2
   let relayCalls = 0
@@ -105,6 +105,6 @@ test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desi
   relay403 = 99
   const ruim = await worker.fetch(pedido(), env)
   assert.equal(ruim.status, 403)
-  assert.equal(relayCalls, 8)
-  assert.match(ruim.headers.get('x-diag'), /tentativas=8;corpo=403 Forbidden/)
+  assert.equal(relayCalls, 5)
+  assert.match(ruim.headers.get('x-diag'), /tentativas=5;corpo=403 Forbidden/)
 })
