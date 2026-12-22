@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useImdbRating, type ImdbQuery } from '../hooks/useImdbRating'
 import { isTv } from '../lib/device'
 import { displayTitle, withoutYear } from '../lib/displayTitle'
+import { posterSize } from '../lib/xtream'
 import { useLibraryStore } from '../store/library'
 import { useActiveProfileId } from '../store/profiles'
 import { Check, Play } from './icons'
@@ -59,7 +60,8 @@ export default function PosterCard({ title: rawTitle, image, onClick, imdb, subt
     >
       {image && !broken ? (
         <img
-          src={image}
+          // Grade em tela grande tem cartao maior; fileira e TV cabem no tamanho menor.
+          src={posterSize(image, fill && !isTv ? 'w500' : 'w342')}
           alt={title}
           loading="lazy"
           onLoad={() => setLoaded(true)}
