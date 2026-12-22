@@ -321,7 +321,7 @@ function MosaicTile({ channel, src, hasAudio, autoFocus, onSelect, onPick, onFul
 function ChannelPicker({ channels, onChoose, onClose }: { channels: LiveChannel[]; onChoose: (ch: LiveChannel) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  useDialogA11y(ref, true, onClose)
+  useDialogA11y(ref, true, onClose, true)
   const shown = (query.trim() ? channels.filter((c) => matchesQuery(c.name, query)) : channels).slice(0, 60)
   return (
     <div ref={ref} role="dialog" aria-modal="true" aria-label="Escolher canal" className="absolute inset-0 flex flex-col bg-surface p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">

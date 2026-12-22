@@ -2,6 +2,7 @@ import { useScreenBeat } from '../lib/telas'
 import type Hls from 'hls.js'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useAirPlay } from '../hooks/useAirPlay'
+import { useBackClose } from '../hooks/useBackClose'
 import { castMedia, ensureCastSdk } from '../lib/cast'
 import { isInstalledApp, isTv } from '../lib/device'
 import { usePlayerPrefs } from '../store/playerPrefs'
@@ -230,28 +231,7 @@ export default function VideoPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying])
 
-  // Menu aberto vira uma entrada do historico, como a lista de canais: o Voltar do Android/Fire TV (MainActivity chama
-  // webView.goBack(), sem tecla para o JS) fecha so o menu em vez de sair do player.
-  const menuMarker = useRef(false)
-  useEffect(() => {
-    if (openMenu && !menuMarker.current) {
-      history.pushState({ ...history.state, pfMenu: true }, '')
-      menuMarker.current = true
-    } else if (!openMenu && menuMarker.current) {
-      menuMarker.current = false
-      if (history.state?.pfMenu) history.back()
-    }
-  }, [openMenu])
-  useEffect(() => {
-    const onPop = () => {
-      if (!menuMarker.current) return
-      menuMarker.current = false
-      setOpenMenu(null)
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-
+  useBackClose(openMenu !== null, () => setOpenMenu(null))
 
   useVideoPlayerKeys({
     videoRef, containerRef, isLive, onChannelUp, onChannelDown, onShowChannels, onLastChannel, wakeControls, togglePlay, skip, setSpeed,
