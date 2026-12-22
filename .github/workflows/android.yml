@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', 'capacitor.config.ts', '.github/workflows/android.yml']
+    paths: ['android/**', 'package-lock.json', 'capacitor.config.ts', '.github/workflows/android.yml']
   pull_request:
     branches: [main]
-    paths: ['android/**', 'capacitor.config.ts', '.github/workflows/android.yml']
+    paths: ['android/**', 'package-lock.json', 'capacitor.config.ts', '.github/workflows/android.yml']
 
 jobs:
   apk:

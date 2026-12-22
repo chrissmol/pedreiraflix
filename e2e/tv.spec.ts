@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { seedSession } from './helpers'
+import { comMarca, seedSession, semMarca } from './helpers'
 
 // Fire TV (user agent "AFT"), tela de 960x540 CSS como o Fire TV Stick em 1080p: so setas e OK.
 test.use({
@@ -419,6 +419,7 @@ test('TV: o Voltar do Android (historico) fecha o menu do player e so o proximo 
   await page.getByRole('button', { name: 'Ajustes de exibição' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('.menu-panel')).toBeVisible()
+  await comMarca(page)
   await page.goBack() // o botao Voltar do Fire TV chama webView.goBack(): nao manda tecla para a pagina
   await expect(page.locator('.menu-panel')).toHaveCount(0)
   expect(await idx()).toBe(antes) // continua na mesma tela do player
@@ -428,7 +429,7 @@ test('TV: o Voltar do Android (historico) fecha o menu do player e so o proximo 
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: /Preencher/ }).click()
   await expect(page.locator('.menu-panel')).toHaveCount(0)
-  await page.waitForFunction(() => !history.state?.pfMenu) // o history.back() que tira a marca e assincrono
+  await semMarca(page) // o history.back() que tira a marca e assincrono
   await page.goBack()
   await expect.poll(idx).toBe(antes - 1)
 })

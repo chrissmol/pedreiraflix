@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { seedSession } from './helpers'
+import { comMarca, seedSession, semMarca } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await seedSession(page)
@@ -229,7 +229,9 @@ test('o idioma de audio e a legenda escolhidos valem para o proximo video do per
   await page.getByRole('button', { name: 'Áudio' }).click()
   await page.getByRole('button', { name: 'English' }).click()
   await page.getByRole('button', { name: 'Legendas' }).click()
+  await comMarca(page)
   await page.getByRole('button', { name: 'Português', exact: true }).click()
+  await semMarca(page)
 
   await page.reload()
   await page.waitForFunction(() => (document.querySelector('video') as HTMLVideoElement)?.readyState >= 1)

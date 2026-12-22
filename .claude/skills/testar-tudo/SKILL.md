@@ -16,8 +16,8 @@ npm run testar-tudo -- --pilar player    # só os e2e de um pilar (sem lint/buil
 npm run testar-tudo -- --sem-e2e         # só as checagens rápidas
 ```
 
-Pilares: `player`, `ao-vivo`, `catalogo`, `conta`, `downloads`, `pwa`, `proxy`, `telas`. A lista de specs de
-cada um fica em `scripts/testar-tudo.mjs`; o roteiro falha se um spec novo em `e2e/` não estiver em nenhum.
+Pilares: `player`, `ao-vivo`, `catalogo`, `conta`, `downloads`, `pwa`, `proxy`, `telas`, `outros`. A lista de specs de
+cada um fica em `scripts/testar-tudo.mjs`; spec novo em `e2e/` que não estiver em nenhum cai em `outros`.
 
 O Playwright sobe sozinho o painel falso (8790), o proxy (8787), o Vite (5173) e um build do PWA (4173).
 Se uma dessas portas já estiver ocupada por outra coisa (por exemplo a pré-visualização do app Claude na 8787),

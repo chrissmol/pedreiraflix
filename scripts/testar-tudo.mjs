@@ -11,7 +11,7 @@ const OUT = join(ROOT, 'test-results/testar-tudo')
 const args = process.argv.slice(2)
 const so = args.includes('--pilar') ? args[args.indexOf('--pilar') + 1] : null
 
-// Todo spec novo em e2e/ tem que entrar num pilar daqui; o script falha se algum ficar de fora.
+// Spec novo que ninguem colocou num pilar cai em "outros": antes o script parava, e parou de vez com 51 specs de fora.
 const PILARES = {
   player: 'Player, HLS, Cast e AirPlay',
   'ao-vivo': 'TV ao vivo, canais e guia',
@@ -21,26 +21,24 @@ const PILARES = {
   pwa: 'PWA, instalar e atualizar',
   proxy: 'Proxy/Worker, seguranca e erros do provedor',
   telas: 'Celular, iPhone, TV e acessibilidade',
+  outros: 'Sem pilar definido',
 }
 const SPECS = {
-  player: ['smoke', 'player', 'voz-tv', 'player-recursos', 'airplay', 'cast-airplay', 'live-fast-mode', 'live-travado-safari', 'live-queda-sinal', 'libera-conexao', 'sessoes-ao-vivo', 'assistir-junto'],
-  'ao-vivo': ['live-epg', 'live-404', 'canal-bloqueado', 'canais-grupos', 'canais-grupos.mobile', 'epg', 'epg-manual', 'xmltv', 'xmltv-real', 'relogio', 'zap.mobile', 'ao-vivo-agora', 'numero-canal'],
-  catalogo: ['busca-grande', 'busca-pessoa', 'titulos-duplicados', 'versoes', 'concluido', 'visto-e-em-alta', 'continuar-tv', 'search-suggestions', 'serie-detalhe', 'titulos', 'titulo-removido', 'tmdb', 'ia-gratis', 'ia-gratis.mobile', 'hero', 'grade-progressiva', 'filtros-painel', 'filtros-painel.mobile', 'filtros-filmes', 'scroll-restore', 'cache', 'prioridade', 'perf', 'erro-tentar', 'saga', 'novos-episodios', 'busca-voz', 'retrospectiva'],
-  conta: ['auth', 'autologout', 'app-pin', 'account-label-profile-name', 'profiles', 'parental', 'credenciais', 'm3u-login', 'conexoes', 'limite-telas', 'trocar-conta', 'trocar-conta.mobile', 'provedores-fora-do-padrao'],
+  player: ['smoke', 'player', 'voz-tv', 'player-recursos', 'airplay', 'cast-airplay', 'live-fast-mode', 'live-travado-safari', 'live-queda-sinal', 'libera-conexao', 'sessoes-ao-vivo', 'assistir-junto', 'episodios', 'episodios.mobile', 'player-mouse-controls', 'player-tv', 'previa-progresso', 'previa-progresso.mobile', 'proximo-episodio', 'sair-canal-tv', 'setas-barra', 'titulo-player'],
+  'ao-vivo': ['live-epg', 'live-404', 'canal-bloqueado', 'canais-grupos', 'canais-grupos.mobile', 'epg', 'epg-manual', 'xmltv', 'xmltv-real', 'relogio', 'zap.mobile', 'ao-vivo-agora', 'numero-canal', 'abrir-ultimo-canal', 'campeonatos', 'f1', 'jogo-do-time', 'lista-canais', 'lista-canais-categoria-falha', 'live-403-tenta-de-novo', 'mosaico', 'times-favoritos'],
+  catalogo: ['busca-grande', 'busca-pessoa', 'titulos-duplicados', 'versoes', 'concluido', 'visto-e-em-alta', 'continuar-tv', 'search-suggestions', 'serie-detalhe', 'titulos', 'titulo-removido', 'tmdb', 'ia-gratis', 'ia-gratis.mobile', 'hero', 'grade-progressiva', 'filtros-painel', 'filtros-painel.mobile', 'filtros-filmes', 'scroll-restore', 'cache', 'prioridade', 'perf', 'erro-tentar', 'saga', 'novos-episodios', 'busca-voz', 'retrospectiva', 'busca-em-alta', 'catalogo-403', 'categorias', 'categorias-403-sem-repetir', 'detalhe-acao', 'elenco', 'elenco-nome-longo', 'navegar-por-genero', 'sincronizar', 'sugestoes', 'sugestoes.mobile', 'titulo-marcas', 'tvmaze'],
+  conta: ['auth', 'autologout', 'app-pin', 'account-label-profile-name', 'profiles', 'parental', 'credenciais', 'm3u-login', 'conexoes', 'limite-telas', 'trocar-conta', 'trocar-conta.mobile', 'provedores-fora-do-padrao', 'adulto.mobile', 'adulto.tv', 'assinatura', 'assinatura.mobile', 'dois-provedores', 'grupo', 'parear-tv', 'perfil-ajustes.mobile'],
   downloads: ['downloads', 'downloads-erros', 'downloads-partes', 'baixar-temporada', 'fila-para-no-403', 'serie-zip', 'sem-internet'],
-  pwa: ['pwa.pwa', 'sw-clone.pwa', 'pwa-css', 'entrar-offline.pwa', 'instalar-app', 'update-prompt', 'fonte-propria'],
+  pwa: ['pwa.pwa', 'sw-clone.pwa', 'pwa-css', 'entrar-offline.pwa', 'instalar-app', 'update-prompt', 'fonte-propria', 'limpar-cache.pwa'],
   proxy: ['security', 'respeita-429', 'diagnostico', 'error-reporting', 'suporte'],
-  telas: ['a11y', 'achados-estresse.mobile', 'ajustes-visuais.mobile', 'altura-iphone.mobile', 'iphone-shell', 'login-cabe.mobile', 'ui-mobile', 'foco-tv', 'navegacao-tv', 'tv', 'telas-sem-rolagem', 'perfis-sem-rolagem', 'plataformas', 'voltar-direto', 'voltar-menu', 'fluxo-entrada', 'lighthouse-login', 'anel'],
+  telas: ['a11y', 'achados-estresse.mobile', 'ajustes-visuais.mobile', 'altura-iphone.mobile', 'iphone-shell', 'login-cabe.mobile', 'ui-mobile', 'foco-tv', 'navegacao-tv', 'tv', 'telas-sem-rolagem', 'perfis-sem-rolagem', 'plataformas', 'voltar-direto', 'voltar-menu', 'fluxo-entrada', 'lighthouse-login', 'anel', 'animacoes', 'cabecalho-desfoque', 'controle-tv', 'estados', 'menu-conta-altura.mobile', 'rota-404-esc', 'setas-fileira', 'setas-tv', 'tv-entrar', 'tv-limpo'],
 }
 
 const pilarDe = Object.fromEntries(Object.entries(SPECS).flatMap(([p, l]) => l.map((s) => [`${s}.spec.ts`, p])))
-const semPilar = readdirSync(join(ROOT, 'e2e')).filter((f) => f.endsWith('.spec.ts') && !pilarDe[f])
-if (semPilar.length) {
-  console.error(`Specs sem pilar em scripts/testar-tudo.mjs: ${semPilar.join(', ')}`)
-  process.exit(1)
-}
-if (so && !SPECS[so]) {
-  console.error(`Pilar desconhecido "${so}". Pilares: ${Object.keys(SPECS).join(', ')}`)
+SPECS.outros = readdirSync(join(ROOT, 'e2e')).filter((f) => f.endsWith('.spec.ts') && !pilarDe[f]).map((f) => f.replace('.spec.ts', ''))
+for (const s of SPECS.outros) pilarDe[`${s}.spec.ts`] = 'outros'
+if (so && !SPECS[so]?.length) {
+  console.error(`Pilar desconhecido ou vazio "${so}". Pilares: ${Object.keys(SPECS).join(', ')}`)
   process.exit(1)
 }
 

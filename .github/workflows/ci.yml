@@ -13,31 +13,59 @@ on:
     branches: [main]
     paths-ignore: ['**/*.md', '.claude/**', '.agents/**', 'docs/**']
 
-# Push novo no mesmo PR (ou na main) cancela a execucao anterior: os minutos
-# gratis do GitHub Actions acabaram em 2026-10-10. O deploy.yml so roda com CI
-# verde, entao uma execucao cancelada nunca publica; a seguinte publica a main nova.
+# Push novo no mesmo PR (ou na main) cancela a execucao anterior. O deploy.yml so roda com CI verde, entao uma
+# execucao cancelada nunca publica; a seguinte publica a main nova. (O repo e publico: minutos do Actions sao gratis.)
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Os 346 testes e2e rodavam em fila unica (workers: 1) e levavam ~14,5 dos ~15,5 minutos do CI; os testes
-  # sao independentes e bem distribuidos, entao 4 jobs em paralelo (--shard) cortam o tempo para ~5 min
-  # sem tirar nenhum teste. Cada job tem o proprio servidor de teste, entao nao ha estado compartilhado.
+  # Fora dos shards: erro de lint, tipo ou unitario aparece em ~1 min, sem esperar os e2e.
+  rapido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # O Worker serve todo o video (proxy de API e stream); estes sao os unitarios dele e de src/lib.
+      - run: npm run test:proxy
+      - run: npm run test:worker
+
+  # A imagem do e2e tem de ser da mesma versao do @playwright/test: vem do package-lock, para o PR mensal do
+  # Dependabot nao quebrar por causa da tag.
+  versao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      playwright: ${{ steps.v.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "playwright=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
+  # Os testes sao independentes: 8 jobs em paralelo (--shard). Com 4, o mais lento levava ~9 min e o mais rapido ~3,5.
+  # Cada job tem o proprio servidor de teste, entao nao ha estado compartilhado.
   e2e:
-    name: e2e (${{ matrix.shard }}/4)
+    name: e2e (${{ matrix.shard }}/8)
+    needs: versao
     runs-on: ubuntu-latest
     # Sem limite, um passo travado (visto 3x em 14/12/2026 no download do navegador) deixava o CI parado por horas.
     timeout-minutes: 20
     # Imagem oficial do Playwright (navegadores e bibliotecas ja instalados): o apt-get do --with-deps baixava 190 MB do
-    # espelho do Ubuntu, que em 14/12/2026 estava a ~1 min por pacote e travou o CI varias vezes. Versao = a do package-lock.
+    # espelho do Ubuntu, que em 14/12/2026 estava a ~1 min por pacote e travou o CI varias vezes.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.versao.outputs.playwright }}-noble
       options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
 
@@ -48,26 +76,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Lint
-        if: matrix.shard == 1
-        run: npm run lint
-
-      - name: Typecheck + build
-        if: matrix.shard == 1
-        run: npm run build
-
-      # O Worker serve todo o video (proxy de API e stream) e nao tinha teste automatico nenhum.
-      # A imagem do Playwright nao traz o unzip, que tests/zip.test.mjs usa para conferir o zip (so 1 pacote pequeno).
-      - name: Install unzip
-        if: matrix.shard == 1
-        run: timeout 180 sh -c 'apt-get update -qq && apt-get install -y -qq unzip'
-
-      - name: Proxy tests
-        if: matrix.shard == 1
-        run: npm run test:proxy
-
       - name: E2E tests
-        run: npx playwright test --shard=${{ matrix.shard }}/4
+        run: npx playwright test --shard=${{ matrix.shard }}/8
 
       - name: Upload failure traces
         if: failure()
@@ -80,10 +90,10 @@ jobs:
           path: test-results/
           retention-days: 14
 
-  # Mantem o nome "ci" (check obrigatorio / gatilho do deploy.yml): so passa se todos os shards passarem.
+  # Mantem o nome "ci" (check obrigatorio / gatilho do deploy.yml): so passa se tudo passar.
   ci:
-    needs: e2e
+    needs: [rapido, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.e2e.result }}" = success
+      - run: test "${{ needs.rapido.result }}/${{ needs.e2e.result }}" = success/success
