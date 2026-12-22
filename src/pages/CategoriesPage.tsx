@@ -31,6 +31,7 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!client) return
@@ -45,7 +46,7 @@ export default function CategoriesPage() {
     return () => {
       cancelled = true
     }
-  }, [client, kind])
+  }, [client, kind, attempt])
 
   const hidden = useMemo(() => profile?.hiddenCategories ?? [], [profile?.hiddenCategories])
   const order = useMemo(() => profile?.categoryOrder ?? [], [profile?.categoryOrder])
@@ -123,10 +124,12 @@ export default function CategoriesPage() {
         </button>
       </div>
 
-      {error && (
-        <ErrorCard message={error} className="mt-6 max-w-2xl" />
+      {error && <ErrorCard message={error} onRetry={() => setAttempt((n) => n + 1)} className="!mx-0 mt-6 max-w-2xl" />}
+      {!categories && !error && (
+        <div role="status" aria-label="Carregando categorias" className="mt-6 max-w-2xl space-y-3">
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-12 rounded-xl" />)}
+        </div>
       )}
-      {!categories && !error && <p className="mt-6 text-body-md text-on-surface-variant">Carregando categorias…</p>}
 
       <ul className="mt-4 max-w-2xl divide-y divide-outline-soft">
         {shown.map((c) => {

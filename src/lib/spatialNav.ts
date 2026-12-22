@@ -178,18 +178,30 @@ export function tvEnter(selector?: string) {
     window.removeEventListener('keydown', onKey, true)
   }
   const onKey = (e: KeyboardEvent) => e.key.startsWith('Arrow') && stop()
+  // Tela de erro: o foco nasce no "Tentar de novo" (ErrorCard), a unica acao que resolve, e nao num filtro sem o que filtrar.
+  const retryButton = () => {
+    if (selector) return null
+    const el = main.querySelector<HTMLElement>('[role="alert"] [data-tv-enter]')
+    return el && visible(el) && el.getBoundingClientRect().bottom <= innerHeight ? el : null
+  }
   const settle = () => {
     const active = document.activeElement
     const editing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
     const lost = !active || active === document.body
-    if (focused) return Date.now() > deadline ? stop() : lost ? tryFocus() : undefined
+    if (focused) {
+      if (Date.now() > deadline) return stop()
+      // O erro do catalogo chega depois (o app tenta de novo antes de desistir), com o foco ja no topo da tela.
+      const retry = retryButton()
+      if (lost || (retry && retry !== active && !(editing && !active.readOnly))) tryFocus()
+      return
+    }
     // Sem seletor (troca de pagina): quem ja tem foco na pagina (campo da busca, autoFocus) nao e tirado de la.
     if (editing || (!selector && !lost && main.contains(active))) return stop()
     tryFocus()
   }
   const tryFocus = () => {
     const pool = Array.from((selector ? document : main).querySelectorAll<HTMLElement>(selector ?? FOCUSABLE))
-    const el = pool.find((e) => e.tabIndex >= 0 && visible(e) && !e.closest('header') && (selector || e.getBoundingClientRect().top >= 0))
+    const el = retryButton() ?? pool.find((e) => e.tabIndex >= 0 && visible(e) && !e.closest('header') && (selector || e.getBoundingClientRect().top >= 0))
     if (el) {
       el.focus()
       el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
