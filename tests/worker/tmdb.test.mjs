@@ -93,7 +93,7 @@ test('OMDb no limite do dia: responde sem nota e nao guarda no KV', async () => 
   const body = await (await ask({ ...ENV, NOTAS })).json()
   assert.equal(body.imdbRating, null)
   assert.deepEqual([...NOTAS.data.keys()].filter((k) => k.startsWith('tmdb:')), [])
-  assert.equal(JSON.parse(NOTAS.data.get(`omdb:${new Date().toISOString().slice(0, 10)}`)).failed, 1)
+  assert.equal(NOTAS.data.size, 0) // nem contador: 1 gravacao por capa estourava as 1.000/dia do KV
 })
 
 test('series: elenco e miniaturas de episodio do TVmaze pelo codigo IMDb; TVmaze fora do ar nao quebra', async () => {

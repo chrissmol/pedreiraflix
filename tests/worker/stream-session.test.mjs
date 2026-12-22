@@ -33,14 +33,14 @@ test('o caminho so pode apontar para o proprio painel (senao a senha vazaria par
   assert.equal(targetFor(s, undefined), null)
 })
 
-test('playlist HLS: endereco do painel com credenciais volta cifrado; CDN segue em ?url=', async () => {
+test('playlist HLS: endereco do painel com credenciais volta cifrado; CDN vai em url= com a sessao junto', async () => {
   const sid = await sealSession(KEY, CREDS)
   const s = await openSession(KEY, sid)
   const doPainel = proxiedRef('http://painel.exemplo:8080/live/usuario1/s3nh%40/101_1.ts', s, sid)
   assert.equal(doPainel, `/api/stream?s=${sid}&p=${encodeURIComponent('/live/~u/~p/101_1.ts')}`)
   assert.ok(!doPainel.includes('s3nh'))
   const cdn = proxiedRef('http://cdn.exemplo/hls/token/1.ts', s, sid)
-  assert.equal(cdn, `/api/stream?url=${encodeURIComponent('http://cdn.exemplo/hls/token/1.ts')}`)
+  assert.equal(cdn, `/api/stream?s=${sid}&url=${encodeURIComponent('http://cdn.exemplo/hls/token/1.ts')}`)
   assert.equal(proxiedRef('http://x/1.ts', null, null), `/api/stream?url=${encodeURIComponent('http://x/1.ts')}`)
 })
 

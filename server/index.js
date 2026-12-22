@@ -212,9 +212,12 @@ app.get('/api/stream', async (req, res) => {
   if (typeof sid === 'string') {
     session = await openSession(process.env.STREAM_KEY, sid)
     if (!session) return res.status(401).send('invalid stream session')
-    target = targetFor(session, path)
-    if (!target) return res.status(400).send('invalid path')
-  } else {
+    if (url === undefined) {
+      target = targetFor(session, path)
+      if (!target) return res.status(400).send('invalid path')
+    }
+  }
+  if (!target) {
     if (typeof url !== 'string') return res.status(400).send('missing url')
     try {
       target = new URL(url)
