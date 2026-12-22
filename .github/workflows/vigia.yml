@@ -1,0 +1,27 @@
+name: Vigia
+
+# De hora em hora confere o site no ar, o relay, o provedor e se a main foi publicada. Falhou duas vezes seguidas: abre UMA
+# issue (label pedreira:vigia) e o GitHub avisa por e-mail; voltou ao normal: comenta e fecha a issue. Repo publico: nao gasta minutos.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency: vigia
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir e avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/vigia.sh

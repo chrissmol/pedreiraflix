@@ -17,6 +17,9 @@ npm run checar-producao -- http://localhost:8787  # outro endereco (ex.: wrangle
 O deploy (`.github/workflows/deploy.yml`) ja roda isso logo depois do `wrangler deploy`: se algo falhar o
 workflow fica vermelho, mas o deploy nao e desfeito.
 
+A vigia (`.github/workflows/vigia.yml`) roda isso de hora em hora com `--provedor` (relay e servidores do provedor) e abre
+uma issue com o label `pedreira:vigia` se falhar duas vezes seguidas; a issue fecha sozinha quando tudo volta.
+
 ## O que cada falha quer dizer
 
 - **pagina inicial / rota do app / assets**: o build publicado esta quebrado ou incompleto. Veja o ultimo
