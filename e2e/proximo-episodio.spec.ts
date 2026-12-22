@@ -9,7 +9,8 @@ test.beforeEach(async ({ page }) => {
 // so e gravado de 5 em 5s, por isso a espera antes do pulo.
 async function stopNearEnd(page: Page, secondsLeft: number) {
   await page.locator('video').evaluate(async (v: HTMLVideoElement) => {
-    while (!Number.isFinite(v.duration)) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }))
+    // Pausar antes de tocar nao segura: o autoplay do player religa um video que nunca tocou.
+    while (!v.played.length) await new Promise((r) => v.addEventListener('timeupdate', r, { once: true }))
     v.pause()
   })
   await page.waitForTimeout(5500)
@@ -39,4 +40,34 @@ test('filme parado nos creditos sai de "Continuar assistindo"', async ({ page })
   await expect.poll(() => page.evaluate(() => localStorage.getItem('iptv-library') ?? '')).toContain('"watched":{"')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Continuar assistindo' })).toHaveCount(0)
+})
+
+const pular = (page: Page, faltam: number) =>
+  page.locator('video').evaluate(async (v: HTMLVideoElement, left) => {
+    while (!Number.isFinite(v.duration)) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }))
+    v.currentTime = v.duration - left
+    await v.play()
+  }, faltam)
+
+test('o episodio que abriu o player acaba e vai sozinho para o proximo', async ({ page }) => {
+  await page.goto('/series/50')
+  await page.getByText('T1E1 - Episódio 1').click()
+  await expect(page.getByRole('button', { name: 'Episódios' })).toBeVisible() // serie carregada
+  await pular(page, 2)
+  await expect(page).toHaveURL(/\/watch\/series\/5012/)
+})
+
+test('Cancelar no "A seguir": o episodio acaba e volta para a serie, sem abrir o proximo', async ({ page }) => {
+  await page.goto('/series/50')
+  await page.getByText('T1E1 - Episódio 1').click()
+  await pular(page, 6)
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page).toHaveURL(/\/series\/50$/)
+})
+
+test('filme que acaba volta para a pagina dele', async ({ page }) => {
+  await page.goto('/movies/1')
+  await page.getByRole('button', { name: 'Assistir' }).click()
+  await pular(page, 1)
+  await expect(page).toHaveURL(/\/movies\/1$/)
 })

@@ -7,6 +7,7 @@ import VideoPlayer from '../components/VideoPlayer'
 import { useXtream } from '../hooks/useXtream'
 import { cached } from '../lib/cache'
 import { displayChannel, displayTitle, episodeName, episodeTitle } from '../lib/displayTitle'
+import { useGoBack } from '../hooks/useGoBack'
 import { formatEpgTime, useShortEpg } from '../hooks/useShortEpg'
 import { arrangeCategories } from '../lib/categoryPrefs'
 import { isFinished } from '../lib/finished'
@@ -17,6 +18,7 @@ import { updateSeriesDone, useLibraryStore } from '../store/library'
 import { useActiveProfile, useActiveProfileId } from '../store/profiles'
 import { useWatchTime } from '../store/watchStats'
 import type { Category, Episode, LiveChannel, SeriesDetails } from '../types'
+import ErrorCard from '../components/ErrorCard'
 import PageLoading from '../components/PageLoading'
 import ChannelNumberOverlay from '../components/ChannelNumberOverlay'
 import { useChannelNumber } from '../hooks/useChannelNumber'
@@ -75,6 +77,8 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   const image = cleanParam(params.get('image')) || cleanParam(existingProgress?.image) || null
   const seriesId = Number(cleanParam(params.get('seriesId')) || existingProgress?.seriesId || 0) || null
 
+  const goBack = useGoBack(kind === 'live' ? '/live' : kind === 'movie' ? `/movies/${id}` : seriesId ? `/series/${seriesId}` : '/')
+
   const isHls = ext === 'm3u8'
   const isLikelyUnsupportedContainer = !isHls && !['mp4', 'webm', 'ts'].includes(ext.toLowerCase())
 
@@ -103,6 +107,11 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   const epgStreamId = kind === 'live' && id ? Number(id) : null
   const { current, next: nextProgram } = useShortEpg(epgStreamId)
 
+  // Perfil infantil so toca depois da checagem de categoria. Se o provedor falha, a checagem nunca terminava e a tela
+  // ficava em "Carregando player" para sempre, sem botao nenhum.
+  const [checkFailed, setCheckFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   // Live: the full channel list (every category, in catalog order) so arrow keys/swipe/buttons can zap.
   // Reuses the same cache keys as useLiveCatalog, so this is instant if Canais was already visited.
   const [liveChannels, setLiveChannels] = useState<LiveChannel[]>([])
@@ -128,12 +137,13 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
             .catch(() => {}),
         ),
       )
+      if (!cancelled && lists.flat().length === 0) setCheckFailed(true)
     }
-    load().catch(() => {})
+    load().catch(() => !cancelled && setCheckFailed(true))
     return () => {
       cancelled = true
     }
-  }, [client, kind, hiddenCategories, categoryOrder])
+  }, [client, kind, hiddenCategories, categoryOrder, attempt])
 
   // Memoized so identity stays stable across renders: VideoPlayer's keydown effect depends on these
   // callbacks and re-subscribes whenever they change, and a fresh closure on every render opened a
@@ -189,17 +199,18 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   // Series: fetch the whole series once so we know which episode follows this one.
   const [seriesDetails, setSeriesDetails] = useState<SeriesDetails | null>(null)
   useEffect(() => {
-    if (!client || kind !== 'series' || !seriesId) return
+    if (!client || kind !== 'series') return
+    if (!seriesId) return setCheckFailed(true)
     let cancelled = false
     cached(`series-info:${seriesId}`, () => client.getSeriesInfo(seriesId))
       .then((data) => {
         if (!cancelled) setSeriesDetails(data)
       })
-      .catch(() => {})
+      .catch(() => !cancelled && setCheckFailed(true))
     return () => {
       cancelled = true
     }
-  }, [client, kind, seriesId])
+  }, [client, kind, seriesId, attempt])
 
   // "Assistir junto": o titulo sem ids, para o aparelho de outra conta achar o mesmo no catalogo dele.
   useEffect(() => {
@@ -256,11 +267,16 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
       setBlocked(await isCategoryBlocked(client!, watchKind, categoryId))
       setCheckingProfile(false)
     }
-    check().catch(() => setCheckingProfile(false))
+    check().catch(() => {
+      if (cancelled) return
+      // Sem resposta do provedor o perfil infantil nao toca; os outros ja estao tocando.
+      if (isKids) setCheckFailed(true)
+      else setCheckingProfile(false)
+    })
     return () => {
       cancelled = true
     }
-  }, [client, kind, id, hideAdult, isKids, liveChannels, seriesDetails])
+  }, [client, kind, id, hideAdult, isKids, liveChannels, seriesDetails, attempt])
 
   const nextEpisode = useMemo(() => {
     if (!seriesDetails || kind !== 'series') return null
@@ -333,12 +349,30 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
     })
   }
 
-  function handleEnded() {
+  function handleEnded(cancelled: boolean) {
+    if (kind === 'live' && !isCatchup) return
     if (kind === 'series' && id) markWatched(profileId, `series-${id}`)
     if (kind === 'series' && seriesDetails) updateSeriesDone(profileId, seriesDetails.seriesId, seriesDetails.seasons)
-    if (nextEpisode) goToEpisode(nextEpisode)
+    if (nextEpisode && !cancelled) goToEpisode(nextEpisode)
+    // Acabou e nao ha o que emendar: volta para a tela de onde veio, em vez de ficar parado no ultimo quadro.
+    else goBack()
   }
 
+  if (checkingProfile && checkFailed)
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <ErrorCard
+          message="Não deu para conferir se este conteúdo é liberado para o perfil infantil."
+          onRetry={() => {
+            setCheckFailed(false)
+            setAttempt((n) => n + 1)
+          }}
+        />
+        <button onClick={goBack} className="btn-secondary">
+          Voltar
+        </button>
+      </div>
+    )
   if (!src || checkingProfile) return <PageLoading label="Carregando player" />
   if (blocked) return <BlockedByProfile />
 
@@ -359,7 +393,7 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
         title={kind === 'live' ? displayChannel(name) : displayTitle(name)}
         subtitle={subtitle}
         poster={image}
-        onBack={() => navigate(-1)}
+        onBack={goBack}
         startAt={kind !== 'live' ? existingProgress?.positionSeconds ?? 0 : 0}
         onProgress={handleProgress}
         onEnded={handleEnded}
