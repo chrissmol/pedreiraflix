@@ -154,7 +154,7 @@ test('sair do player nao pausa a sala; sair da sala some o aviso', async ({ brow
   await a.getByRole('button', { name: 'Criar uma sala' }).click()
   // Dentro do app (sem recarregar a pagina, que reconecta e puxa de volta para o titulo da sala).
   await a.evaluate(() => {
-    history.pushState({}, '', '/watch/movie/1?ext=mp4&name=Filme')
+    history.pushState({ idx: 1 }, '', '/watch/movie/1?ext=mp4&name=Filme') // idx: como o react-router grava
     dispatchEvent(new PopStateEvent('popstate'))
   })
   await video(a).evaluate((v: HTMLVideoElement) => v.play())

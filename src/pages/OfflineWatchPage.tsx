@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import VideoPlayer from '../components/VideoPlayer'
 import { nativeDownloads, nativeFileSrc } from '../lib/nativeDownloads'
+import { useGoBack } from '../hooks/useGoBack'
 import { getDownload, getDownloadBlob } from '../lib/offlineStore'
 import type { DownloadRecord } from '../lib/offlineStore'
 import { useLibraryStore } from '../store/library'
@@ -20,6 +21,7 @@ interface OfflineWatchPageProps {
  * same title: resume where you left off either way. */
 export default function OfflineWatchPage({ downloadKey }: OfflineWatchPageProps) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/downloads')
   const [params] = useSearchParams()
   const profileId = useActiveProfileId()
   const setProgress = useLibraryStore((s) => s.setProgress)
@@ -110,10 +112,13 @@ export default function OfflineWatchPage({ downloadKey }: OfflineWatchPageProps)
         title={displayTitle(params.get('name') || record.name)}
         subtitle="Baixado · assistindo offline"
         poster={record.image}
-        onBack={() => navigate(-1)}
+        onBack={goBack}
         startAt={existingProgress?.positionSeconds ?? 0}
         onProgress={handleProgress}
-        onEnded={() => markWatched(profileId, progressKey)}
+        onEnded={() => {
+          markWatched(profileId, progressKey)
+          goBack()
+        }}
       />
     </div>
   )

@@ -16,6 +16,9 @@ test('TV: com "Abrir no último canal" ligado, abrir o app cai no último canal;
   await expect.poll(() => page.evaluate(() => localStorage.getItem('iptv-library')?.includes('"recentLive":{"') ?? false)).toBe(true)
   await page.goto('/') // recarrega = app aberto de novo
   await expect(page).toHaveURL(/\/watch\/live\/102/)
+  await page.goBack() // Voltar do controle: cai no Inicio, nao fecha o app
+  await expect(page).toHaveURL(/:5173\/$/)
+  await expect(page.getByRole('button', { name: 'Conta', exact: true })).toBeVisible()
 })
 
 test.describe('fora da TV', () => {

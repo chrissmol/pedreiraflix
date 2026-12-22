@@ -33,7 +33,7 @@ interface Params {
   retryToken: number
   savedVolume: number
   onProgress?: (currentTime: number, duration: number) => void
-  onEnded?: () => void
+  onEnded: () => void
   setVolumePrefs: (volume: number, muted: boolean) => void
   setError: Setter<string | null>
   setBuffering: Setter<boolean>
@@ -104,6 +104,12 @@ export function useVideoSource({
   // (tela) no provedor, que so a solta depois de um tempo. Passar por 3 canais deixava 3 telas ocupadas sem ninguem
   // assistindo. Por isso, depois do primeiro canal, so abre quando a pessoa para (ver LIVE_ZAP_DELAY_MS).
   const opened = useRef(false)
+  // O efeito abaixo roda uma vez por video, antes de a serie carregar: preso ao onEnded do primeiro render, o episodio que
+  // abria o player acabava e nao ia para o proximo.
+  const endedRef = useRef(onEnded)
+  useEffect(() => {
+    endedRef.current = onEnded
+  })
 
   useEffect(() => {
     const video = videoRef.current
@@ -238,6 +244,9 @@ export function useVideoSource({
       const bufferedEnd = video.buffered.end(video.buffered.length - 1)
       setDownloadedPct(Math.min(100, Math.round((bufferedEnd / video.duration) * 100)))
     }
+    function onVideoEnded() {
+      endedRef.current()
+    }
     function onPlay() {
       setIsPlaying(true)
     }
@@ -271,7 +280,7 @@ export function useVideoSource({
     video.addEventListener('play', onPlay)
     video.addEventListener('pause', onPause)
     video.addEventListener('volumechange', onVolumeChange)
-    if (onEnded) video.addEventListener('ended', onEnded)
+    video.addEventListener('ended', onVideoEnded)
 
     async function setup() {
       if (!video) return
@@ -430,7 +439,7 @@ export function useVideoSource({
       video.removeEventListener('play', onPlay)
       video.removeEventListener('pause', onPause)
       video.removeEventListener('volumechange', onVolumeChange)
-      if (onEnded) video.removeEventListener('ended', onEnded)
+      video.removeEventListener('ended', onVideoEnded)
       if (volumeSaveTimeout.current) clearTimeout(volumeSaveTimeout.current)
       hlsRef.current = null
       hls?.destroy()

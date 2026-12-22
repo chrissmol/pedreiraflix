@@ -38,7 +38,8 @@ interface VideoPlayerProps {
   poster?: string | null
   onBack?: () => void
   onProgress?: (currentTime: number, duration: number) => void
-  onEnded?: () => void
+  /** `cancelled`: a pessoa apertou Cancelar no aviso "A seguir", entao o proximo episodio nao abre sozinho. */
+  onEnded?: (cancelled: boolean) => void
   /** Series only: renders a "next episode" button plus an auto-advance prompt in the closing seconds. */
   next?: NextEpisode | null
   /** Series only: botao "episodio anterior" (voltar para rever o que acabou de ver). */
@@ -174,7 +175,8 @@ export default function VideoPlayer({
 
   useScreenBeat(src.includes('/api/') ? 1 : 0) // arquivo baixado nao usa conexao do provedor
   useVideoSource({
-    videoRef, hlsRef, src, isHls, isLive, autoPlay, startAt, nativeHls, fastLive, retryToken, savedVolume, onProgress, onEnded,
+    videoRef, hlsRef, src, isHls, isLive, autoPlay, startAt, nativeHls, fastLive, retryToken, savedVolume, onProgress,
+    onEnded: () => onEnded?.(nextUpDismissed),
     setVolumePrefs, setError, setBuffering, setLevels, setCurrentLevel, setUsingHlsJs, setAutoPickedHeight, setAudioTracks,
     setCurrentAudioTrack, setSubtitleTracks, setCurrentSubtitleTrack, setNeedsUnmutePrompt, setDownloadedPct, setNextUpVisible,
     setNextUpDismissed, setPlaybackRate, setDuration, setCurrentTime, setIsPlaying, setVolume, setIsMuted, setRetryToken,

@@ -17,7 +17,7 @@ export default function OpenLastChannel() {
   useEffect(() => {
     if (done || !isTv || !profile) return // sem perfil ainda (login/sessao carregando): espera
     done = true
-    if (profile.openLastChannel && last && pathname === '/') navigate(`/watch/live/${last}`, { replace: true })
+    if (profile.openLastChannel && last && pathname === '/') navigate(`/watch/live/${last}`) // com o Inicio atras: trocando a entrada, o Voltar fechava o app e nunca se chegava ao Inicio
   }, [profile, last, pathname, navigate])
   return null
 }

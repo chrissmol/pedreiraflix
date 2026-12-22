@@ -6,6 +6,7 @@ import { ChevronLeft, Maximize, Search, VolumeHigh, VolumeMute, X } from '../com
 import LiveChannelCard from '../components/LiveChannelCard'
 import { refusedMessage, supportsNativeHls } from '../components/videoPlayerUtils'
 import { useDialogA11y } from '../hooks/useDialogA11y'
+import { useGoBack } from '../hooks/useGoBack'
 import { useLiveCatalog } from '../hooks/useCatalog'
 import { useXtream } from '../hooks/useXtream'
 import { isTv } from '../lib/device'
@@ -26,6 +27,7 @@ const nativeHls = supportsNativeHls()
 export default function MosaicPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const goBack = useGoBack('/live')
   const location = useLocation()
   const client = useXtream()
   const { groups, loading } = useLiveCatalog()
@@ -98,7 +100,7 @@ export default function MosaicPage() {
   return (
     <div id="main-content" className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]" inert={pick !== null}>
-        <button onClick={() => navigate(-1)} className="btn-secondary h-11" aria-label="Sair do mosaico">
+        <button onClick={goBack} className="btn-secondary h-11" aria-label="Sair do mosaico">
           <ChevronLeft className="h-4 w-4" /> Sair
         </button>
         <h1 className="font-display mr-auto text-headline-sm">Mosaico</h1>
