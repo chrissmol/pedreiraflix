@@ -84,6 +84,7 @@ test.describe('TV', () => {
     await expect(page.locator('[data-testid^=profile-card] :focus')).toHaveCount(1)
     await page.getByRole('button', { name: 'Fechar' }).focus()
     await page.keyboard.press('Enter')
-    await expect(page.locator('[data-testid^=profile-card] button:focus')).toHaveText(/Ajustes/)
+    // O mais perto do Fechar: Renomear ou Ajustes, conforme a largura da fonte.
+    await expect(page.locator('[data-testid^=profile-card] button:focus')).toHaveText(/Renomear|Ajustes/)
   })
 })
