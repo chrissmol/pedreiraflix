@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary.tsx'
 import { installErrorReporting } from './lib/errorReporting'
 // Cedo, antes do React: o navegador pode avisar que da para instalar logo no carregamento.
 import './lib/installPrompt'
+import './hooks/useBackClose' // antes do roteador: os dois ouvem o popstate
 import { isTv } from './lib/device'
 import { installTvGuards } from './lib/spatialNav'
 

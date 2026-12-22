@@ -279,6 +279,30 @@ function installFlexGap() {
   run(document.body)
 }
 
+/** OK que tira o proprio botao da tela (Fechar dos Ajustes do perfil, Excluir, Remover PIN): o foco sumia e a seta seguinte
+ * caia no primeiro item da pagina. Vai para o item mais perto, dentro do bloco que sobrou. */
+function keepFocus() {
+  const el = document.activeElement
+  // No player e no mosaico o foco solto tem funcao propria (OK pausa, setas trocam de canal).
+  if (!(el instanceof HTMLElement) || el === document.body || /^\/(watch|offline|mosaico)/.test(location.pathname)) return
+  const path = location.pathname
+  const from = center(el)
+  const trail: Element[] = []
+  for (let p = el.parentElement; p; p = p.parentElement) trail.push(p)
+  setTimeout(() => {
+    if (el.isConnected || location.pathname !== path || (document.activeElement && document.activeElement !== document.body)) return
+    const far = (e: Element) => {
+      const c = center(e)
+      return Math.hypot(c.x - from.x, c.y - from.y)
+    }
+    const root = document.querySelector('[aria-modal="true"]')
+    for (const block of root ? [root] : trail.filter((p) => p.isConnected)) {
+      const items = Array.from(block.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => e.tabIndex >= 0 && visible(e) && !e.closest('header'))
+      if (items.length) return items.reduce((a, b) => (far(b) < far(a) ? b : a)).focus()
+    }
+  }, 150)
+}
+
 export function installTvGuards() {
   window.addEventListener(
     'keydown',
@@ -315,6 +339,7 @@ export function installTvGuards() {
       else window.close()
     })
   })
+  document.addEventListener('keydown', (e) => e.key === 'Enter' && keepFocus(), true)
   // Campo de texto so abre o teclado da TV quando se aperta OK nele. Antes, so de passar pela busca com as setas o
   // teclado da tela subia, cobria metade da TV e empurrava a pagina (video do Christian numa TCL, 19/10).
   let reopening = false
@@ -324,6 +349,9 @@ export function installTvGuards() {
     el.readOnly = true
     el.dataset.tvLock = ''
   })
+  // O foco que sai e volta em unlock() nao e a pessoa saindo do campo: o onBlur dos campos de renomear salvava e fechava
+  // antes de dar para digitar.
+  document.addEventListener('focusout', (e) => reopening && e.stopPropagation(), true)
   document.addEventListener('focusout', (e) => {
     const el = e.target
     if (reopening || !editable(el) || !('tvLock' in el.dataset)) return
