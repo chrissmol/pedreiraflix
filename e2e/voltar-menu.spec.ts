@@ -56,6 +56,17 @@ test('Voltar nos Filtros: primeiro a lista, depois o painel, e a categoria escol
   await expect(page).toHaveURL(/:\d+\/$/)
 })
 
+test('trocar a pagina inteira logo depois de fechar um menu nao e cancelado', async ({ page }) => {
+  await page.getByRole('button', { name: 'Conta', exact: true }).click()
+  await comMarca(page)
+  await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    location.assign('/series')
+  })
+  await expect(page).toHaveURL(/\/series$/)
+  await expect(page.getByRole('heading', { name: 'Séries', level: 1 })).toBeVisible()
+})
+
 test.describe('TV', () => {
   test.use({
     userAgent: 'Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7633) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36',
