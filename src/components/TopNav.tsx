@@ -193,8 +193,9 @@ export default function TopNav() {
         ))}
       </nav>
 
-      <div className={isTv ? 'flex items-center gap-2' : 'ml-auto flex items-center gap-3'}>
-      <LoadingRing />
+      <div className={isTv ? 'relative flex items-center gap-2' : 'ml-auto flex items-center gap-3'}>
+      {/* TV: por cima do canto do "Buscar"; no fluxo ele empurrava o item para o lado toda vez que o catalogo carregava. */}
+      {isTv ? <span className="pointer-events-none absolute right-2"><LoadingRing /></span> : <LoadingRing />}
       {/* Celular, tablet e TV: a lupa leva para a pagina de busca, que tem o campo grande com X (o campo do cabecalho no
           celular era um circulo de 40px que abria so 112px). No computador fica o campo com sugestoes. */}
       {isTv ? (

@@ -152,6 +152,12 @@ body {
   box-sizing: border-box;
 }
 
+/* Todo exemplo dentro de campo em cinza: onde faltava a classe ele saia branco e parecia ja preenchido. */
+::placeholder {
+  color: var(--color-on-surface-muted);
+  opacity: 1;
+}
+
 ::selection {
   background: rgba(15, 123, 255, 0.35);
   color: #fff;
@@ -437,6 +443,12 @@ html.tv .hero-img {
   animation: none;
 }
 
+/* Fundo da pagina do titulo: some antes da propria borda. Cortado reto, deixava uma linha no fim do topo. */
+.detail-backdrop {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
 /* O iPhone desenha campos de busca com estilo proprio (largura minima, arredondamento, lupa e "x" nativos)
  * por cima do nosso: o botao de busca saia oval e com a lupa torta. `appearance-none` no input + isto. */
 input[type='search']::-webkit-search-decoration,
@@ -483,6 +495,14 @@ html.tv .brand-focus:focus-visible {
 /* So os cartoes crescem: botoes e menu mudando de tamanho mexiam na escolha do proximo item da navegacao por setas. */
 html.tv [data-spatial]:focus-visible {
   transform: scale(1.07);
+  /* Folga ao rolar: a tela abria com a base do cartao focado encostada (ou cortada) no fim da TV. */
+  scroll-margin-block: 1.5rem;
+}
+/* Somava com o crescer e subir do proprio cartao (Tailwind 4 usa as propriedades scale e translate): 16% em vez de 7%, e o
+   contorno saia cortado em cima da fileira. Regra separada: junto com `transform`, o minificador perde o `none`. */
+html.tv .brand-focus[data-spatial]:focus-visible {
+  scale: none;
+  translate: none;
 }
 /* TV: desempenho a cada tecla. Medido com catalogo grande, user agent Samsung e CPU 6x mais lenta: sombras grandes (a do
    cartao e a do foco), desfoque de fundo e filtro de imagem eram redesenhados a cada seta e custavam ~metade do tempo de
@@ -496,6 +516,10 @@ html.tv [data-spatial] * {
   filter: none !important;
   box-shadow: none !important;
 }
+/* Sem o desfoque, o menu translucido deixava ler o que esta atras dele. */
+html.tv .menu-panel {
+  background: var(--color-surface-lowest);
+}
 html.tv * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -505,7 +529,7 @@ html.tv * {
 html.tv [data-spatial][data-no-scale]:focus-visible {
   transform: none;
 }
-html.tv [data-spatial][data-tight]:focus-visible {
+html.tv [data-tight]:focus-visible {
   outline-offset: -3px;
 }
 /* Campos: sem anel afastado nem sombra; so a borda do proprio campo fica clara e uma luz fina ao redor. */
@@ -538,13 +562,13 @@ html.tv select.brand-focus:focus-visible {
 /* Botoes do Stitch, iguais em todas as telas: pilula azul para a acao principal, pilula translucida
    para as demais. `btn-icon` e a versao quadrada (so icone) da secundaria. */
 @utility btn-primary {
-  @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-fill px-6 text-body-md font-semibold text-white shadow-[0_12px_28px_-6px_rgba(15,123,255,0.4)] transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-200 hover:-translate-y-0.5 hover:bg-brand-400 active:translate-y-0 active:scale-95 disabled:opacity-50 disabled:hover:bg-brand-fill disabled:hover:translate-y-0 sm:px-8;
+  @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-fill px-6 text-body-md font-semibold text-white shadow-[0_12px_28px_-6px_rgba(15,123,255,0.4)] transition-[background-color,border-color,color,box-shadow,opacity,transform,translate,scale] duration-200 hover:-translate-y-0.5 hover:bg-brand-400 active:translate-y-0 active:scale-95 disabled:opacity-50 disabled:shadow-none disabled:hover:bg-brand-fill disabled:hover:translate-y-0 sm:px-8;
 }
 @utility btn-secondary {
-  @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-surface-high/70 px-5 text-label-md text-white backdrop-blur-xl transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-200 hover:bg-surface-highest active:scale-95 disabled:opacity-50 sm:px-6;
+  @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-surface-high/70 px-5 text-label-md text-white backdrop-blur-xl transition-[background-color,border-color,color,box-shadow,opacity,transform,translate,scale] duration-200 hover:bg-surface-highest active:scale-95 disabled:opacity-50 sm:px-6;
 }
 @utility btn-icon {
-  @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high/70 text-white backdrop-blur-xl transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-200 hover:bg-surface-highest active:scale-95;
+  @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high/70 text-white backdrop-blur-xl transition-[background-color,border-color,color,box-shadow,opacity,transform,translate,scale] duration-200 hover:bg-surface-highest active:scale-95;
 }
 
 /* Padrao do Stitch para player e menus: botoes redondos translucidos, paineis escuros arredondados e opcoes com

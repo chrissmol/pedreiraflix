@@ -47,19 +47,19 @@ export default function RetrospectivePage() {
     navigate(i.kind === 'movie' ? `/movies/${i.id}` : i.kind === 'series' ? `/series/${i.id}` : `/watch/live/${i.id}?name=${encodeURIComponent(i.name)}`)
 
   return (
-    <div className="mx-auto min-h-full max-w-5xl px-4 pb-16 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10">
+    <div className="min-h-full max-w-5xl px-4 pb-16 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10">
       <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Sua retrospectiva</h1>
       <p className="mt-1 text-body-md text-on-surface-variant">
         {profile?.name ? `${profile.name}, o` : 'O'} que você assistiu neste aparelho.
       </p>
 
-      <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Mês">
+      <div className="no-scrollbar -mx-1 mt-5 flex gap-2 overflow-x-auto p-1" role="group" aria-label="Mês">
         {months.map((m) => (
           <button
             key={m}
             onClick={() => setChosen(m)}
             aria-pressed={m === chosen}
-            className={`brand-focus shrink-0 rounded-full px-4 py-2 text-label-md transition-colors ${m === chosen ? 'bg-white text-black' : 'bg-surface-container text-on-surface-variant hover:text-white'}`}
+            className={`brand-focus shrink-0 rounded-full px-4 py-2 text-label-md transition-colors ${m === chosen ? 'bg-brand-fill text-white' : 'bg-surface-container text-on-surface-variant hover:text-white'}`}
           >
             {monthLabel(m)}
           </button>

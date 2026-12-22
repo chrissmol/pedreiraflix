@@ -110,3 +110,25 @@ test('TV Canais: ferramentas, categorias e canais sao tres blocos e as setas nao
   await tecla(page, 'ArrowDown', 12) // fim das categorias: fica na ultima, nao salta para um canal ao lado
   expect(await page.evaluate(() => !!document.activeElement?.closest('aside'))).toBe(true)
 })
+
+test('TV: no fim da linha de botoes a direita nao pula para a linha de cima', async ({ page }) => {
+  await page.goto('/search')
+  const ultimo = page.getByRole('button', { name: 'Baseado em fatos' })
+  await ultimo.focus()
+  await tecla(page, 'ArrowRight')
+  await expect(ultimo).toBeFocused()
+})
+
+test('TV: o contorno do cartao focado cabe inteiro na fileira', async ({ page }) => {
+  await page.goto('/movies')
+  await expect(page.getByRole('heading', { name: 'Comédia' })).toBeVisible()
+  await tecla(page, 'ArrowDown')
+  await expect(page.locator('[data-row] [data-spatial]:focus')).toBeVisible()
+  const folga = await page.evaluate(() => {
+    const a = document.activeElement as HTMLElement
+    const c = a.getBoundingClientRect()
+    const f = a.closest('[data-row]')!.getBoundingClientRect()
+    return Math.min(c.top - f.top, f.bottom - c.bottom)
+  })
+  expect(folga).toBeGreaterThanOrEqual(4) // contorno de 2px afastado 2px
+})

@@ -25,7 +25,7 @@ test('TV: em Canais o titulo fica numa linha e as ferramentas noutra, sem quebra
   expect(titulo.height).toBeLessThan(50) // uma linha so
   const y = async (el: ReturnType<typeof page.getByRole>) => Math.round((await el.boundingBox())!.y)
   const busca = await y(page.getByPlaceholder('Filtrar canais…'))
-  for (const nome of ['Guia', 'Com catch-up', 'Mosaico']) expect(Math.abs((await y(page.getByRole('button', { name: nome }))) - busca), nome).toBeLessThanOrEqual(2)
+  for (const nome of ['Guia', 'Dá para rever', 'Mosaico']) expect(Math.abs((await y(page.getByRole('button', { name: nome }))) - busca), nome).toBeLessThanOrEqual(2)
 })
 
 test('TV: sem "Baixar arquivo" no filme e nos episodios, e sem volume no player', async ({ page }) => {

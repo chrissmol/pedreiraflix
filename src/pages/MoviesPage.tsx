@@ -109,7 +109,7 @@ export default function MoviesPage() {
   }
 
   return (
-    <div className="min-h-full pt-[calc(6rem+env(safe-area-inset-top))]">
+    <div className="min-h-full pt-[calc(5.5rem+env(safe-area-inset-top))]">
       <div className="mb-6 flex flex-wrap items-center gap-3 px-4 sm:px-10">
         <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Filmes</h1>
         <FilterPanel

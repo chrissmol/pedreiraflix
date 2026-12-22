@@ -114,7 +114,8 @@ export default function HeroCarousel({ items, slotMs = TWO_HOURS_MS, action, loa
           key={current.key}
           src={current.image}
           alt={current.title}
-          className="hero-img absolute inset-0 h-full w-full object-cover object-top"
+          // 1px a menos: com altura quebrada (vh/vw) a ultima linha da capa escapava do degrade, um risco colorido na tela toda.
+          className="hero-img absolute inset-x-0 top-0 h-[calc(100%-1px)] w-full object-cover object-top"
           onError={() => setBroken((prev) => new Set(prev).add(current.key))}
         />
       )}

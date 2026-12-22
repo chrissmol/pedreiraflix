@@ -13,7 +13,8 @@ import PageLoading from '../components/PageLoading'
 // Grid window: a couple hours of history (for catch-up) through several hours ahead.
 const WINDOW_BEFORE_MS = 2 * 3600_000
 const WINDOW_AFTER_MS = 6 * 3600_000
-const PX_PER_HOUR = 200
+// Um programa de 30 min precisa caber umas duas palavras: com 200 por hora todo titulo curto virava "Progra...".
+const PX_PER_HOUR = window.innerWidth < 640 ? 240 : 300
 // Coluna de canais mais estreita no celular, onde cada pixel de grade conta.
 const channelCol = () => (window.innerWidth < 640 ? 116 : 168)
 
@@ -85,7 +86,7 @@ export default function EpgGuidePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowStart, windowEnd])
 
-  // Abre ja no "agora" (como no Stitch), deixando ~1h de historico visivel a esquerda para o catch-up.
+  // Abre ja no "agora" (como no Stitch), com meia hora de historico visivel a esquerda (menos no celular) para o catch-up.
   const gridRef = useRef<HTMLDivElement>(null)
   const scrolledToNow = useRef(false)
   const hasChannels = channels.length > 0
@@ -93,7 +94,9 @@ export default function EpgGuidePage() {
   useEffect(() => {
     if (!hasChannels || scrolledToNow.current || !gridRef.current) return
     scrolledToNow.current = true
-    gridRef.current.scrollLeft = Math.max(0, xFor(now) - (window.innerWidth < 640 ? PX_PER_HOUR / 6 : PX_PER_HOUR))
+    // Alinha na meia hora: o nome do programa atual aparece desde o comeco, mesmo no fim dele.
+    const slot = Math.floor(now / 1800_000) * 1800_000
+    gridRef.current.scrollLeft = Math.max(0, xFor(slot) - (window.innerWidth < 640 ? 0 : PX_PER_HOUR / 2))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasChannels])
 
@@ -104,7 +107,7 @@ export default function EpgGuidePage() {
           <ChevronLeft className="h-5 w-5" />
         </button>
         <Calendar className="h-6 w-6 text-brand-400" />
-        <h1 className="font-display text-headline-md text-white">Guia de programação</h1>
+        <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Guia de programação</h1>
       </div>
 
       {error && channels.length === 0 ? (
@@ -123,7 +126,8 @@ export default function EpgGuidePage() {
             <div className="sticky top-0 z-20 flex border-b border-outline-soft bg-surface-lowest/95 backdrop-blur-md">
               <div className="sticky left-0 z-10 shrink-0 bg-surface-lowest" style={{ width: CHANNEL_COL }} />
               <div className="relative h-10 flex-1">
-                {hourMarks.map((m) => (
+                {/* A hora que cairia embaixo da etiqueta "Agora" some, senao sobra um pedaco dela (":00"). */}
+                {hourMarks.filter((m) => m.x < xFor(now) - 48 || m.x > xFor(now) + 64).map((m) => (
                   <span
                     key={m.x}
                     className="absolute top-0 flex h-full items-center border-l border-outline-soft pl-2 text-label-badge text-on-surface-variant"
@@ -141,9 +145,9 @@ export default function EpgGuidePage() {
               </div>
             </div>
 
-            {/* Linha do "agora" atravessando todos os canais */}
+            {/* Linha do "agora" entre os canais: por tras dos programas (sem z), senao risca o titulo do que esta no ar. */}
             <div
-              className="pointer-events-none absolute bottom-0 top-10 z-10 w-0.5 bg-brand-500/70 shadow-[0_0_12px_rgba(15,123,255,0.6)]"
+              className="pointer-events-none absolute bottom-0 top-10 w-0.5 bg-brand-500/70 shadow-[0_0_12px_rgba(15,123,255,0.6)]"
               style={{ left: CHANNEL_COL + xFor(now) }}
             />
 
@@ -152,6 +156,7 @@ export default function EpgGuidePage() {
               return (
                 <div key={ch.streamId} data-testid={`epg-row-${ch.streamId}`} className="flex border-b border-outline-soft/60">
                   <button
+                    data-tight
                     onClick={() => navigate(watchUrl(ch))}
                     style={{ width: CHANNEL_COL }}
                     className="sticky left-0 z-10 flex shrink-0 items-center gap-2.5 border-r border-outline-soft bg-surface-low px-3 py-3 text-left transition-colors hover:bg-surface-container"
@@ -196,7 +201,7 @@ export default function EpgGuidePage() {
                               title={`${formatEpgTime(p.start)}–${formatEpgTime(p.end)} · ${p.title}${p.description ? `\n${p.description}` : ''}`}
                               className={`absolute inset-y-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-left transition-colors ${
                                 isNow
-                                  ? 'border-b-2 border-brand-500 bg-surface-high text-white hover:bg-surface-highest'
+                                  ? 'bg-surface-high text-white hover:bg-surface-highest'
                                   : isPast
                                     ? playable
                                       ? 'bg-surface-container text-on-surface-variant hover:bg-surface-high hover:text-white'
@@ -205,6 +210,11 @@ export default function EpgGuidePage() {
                               }`}
                               style={{ left: left + 2, width: width - 4 }}
                             >
+                              {isNow && (
+                                <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+                                  <span className="block h-full bg-brand-500" style={{ width: `${((now - start) / (end - start)) * 100}%` }} />
+                                </span>
+                              )}
                               <span className="flex items-center gap-2">
                                 <span className="line-clamp-1 text-label-md">{displayTitle(p.title)}</span>
                                 {isNow && width > 160 && (

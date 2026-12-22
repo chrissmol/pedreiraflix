@@ -42,7 +42,7 @@ export default function SupportPage() {
 
   if (estado === 'enviado') {
     return (
-      <div className="min-h-full px-4 pb-8 pt-[calc(5rem+env(safe-area-inset-top))] sm:px-10">
+      <div className="min-h-full px-4 pb-8 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10">
         <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Recebido, valeu!</h1>
         <p className="mb-6 mt-2 max-w-2xl text-body-md text-on-surface-variant">O Christian vai ler e ver o que dá para fazer.</p>
         <button
@@ -60,13 +60,13 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="min-h-full px-4 pb-8 pt-[calc(5rem+env(safe-area-inset-top))] sm:px-10">
+    <div className="min-h-full px-4 pb-8 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10">
       <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Suporte</h1>
       <p className="mb-6 mt-2 max-w-2xl text-body-md text-on-surface-variant">
         Algo não funcionou ou tem uma ideia? Conte aqui o que aconteceu. O nome do perfil, o usuário da conta, o aparelho e a tela em que você estava vão juntos, e a mensagem é apagada depois de 180 dias.
       </p>
       <form onSubmit={enviar} className="max-w-2xl space-y-4">
-        <div role="group" aria-label="Tipo" className="flex flex-wrap gap-2">
+        <div role="group" data-nav-group aria-label="Tipo" className="flex flex-wrap gap-2">
           {tipos.map((t) => (
             <button
               key={t}
@@ -109,7 +109,7 @@ export default function SupportPage() {
       {/* Fora da TV: la a seta para baixo saia do campo de texto direto para este link, pulando o Enviar.
           Na TV a pagina continua linkada na tela de login. */}
       {!isTv && (
-        <a href="/sobre/privacidade.html" className="mt-4 inline-block text-body-sm text-on-surface-variant underline hover:text-white">
+        <a href="/sobre/privacidade.html" className="mt-1 inline-block py-3 text-body-sm text-on-surface-variant underline hover:text-white">
           Privacidade e termos de uso
         </a>
       )}

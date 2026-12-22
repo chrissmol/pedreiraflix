@@ -103,7 +103,7 @@ export function VideoPlayerSubtitleMenu({
                 -0,5s
               </button>
               <span className="flex-1 text-center text-body-sm tabular-nums text-white">
-                {offset === 0 ? 'Em sincronia' : `${offset > 0 ? '+' : ''}${offset.toFixed(1)}s`}
+                {`${offset > 0 ? '+' : ''}${offset.toFixed(1).replace('.', ',')}s`}
               </span>
               <button
                 onClick={() => onChangeOffset(Math.round((offset + 0.5) * 10) / 10)}

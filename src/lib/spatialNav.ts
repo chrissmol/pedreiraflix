@@ -141,7 +141,7 @@ export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: 
     const cross = Math.max(0, horizontal ? Math.max(to.top - from.bottom, from.top - to.bottom) : Math.max(to.left - from.right, from.left - to.right))
     // Para o lado so vale a mesma linha: no fim da linha a seta nao faz nada, em vez de cair na linha de baixo ou de cima.
     // Um grupo ao lado (lista de categorias ao lado dos canais) vale em qualquer altura.
-    if (horizontal && target === el && cross > from.height) continue
+    if (horizontal && target === el && cross > 4) continue
     const off = horizontal ? to.top + to.height / 2 - (from.top + from.height / 2) : to.left + to.width / 2 - (from.left + from.width / 2)
     const score = Math.max(0, main) + cross * 3 + Math.abs(off) * 0.01
     if (score < bestScore) {
