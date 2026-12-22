@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { applyProfile, claimKeys, extractProfile, mergeProfile, type LibraryRecords, type SyncBlob } from '../lib/librarySync'
+import { forgetProfile } from '../lib/forgetProfile'
 import { accountId } from '../store/accounts'
 import { useAuthStore } from '../store/auth'
 import { loadRecentSearches, useLibraryStore } from '../store/library'
@@ -40,13 +41,13 @@ async function syncOnce(): Promise<void> {
   let records: LibraryRecords = useLibraryStore.getState()
   const out: SyncBlob = { ...remote }
   const profiles: Profile[] = []
-  let deleted = 0
+  const deleted: string[] = []
   for (const profile of account.profiles) {
     const k = claims[profile.id]
     const r = remote[k]
     // Apagado em outro aparelho depois da ultima mudanca daqui. O ultimo perfil nunca some (a conta sempre tem um).
-    if (r?.deletedAt && r.deletedAt > (profile.updatedAt ?? 0) && deleted < account.profiles.length - 1) {
-      deleted++
+    if (r?.deletedAt && r.deletedAt > (profile.updatedAt ?? 0) && deleted.length < account.profiles.length - 1) {
+      deleted.push(profile.id)
       continue
     }
     records = { ...records, searches: { ...records.searches, [profile.id]: loadRecentSearches(profile.id) } }
@@ -84,6 +85,7 @@ async function syncOnce(): Promise<void> {
     useLibraryStore.setState(Object.fromEntries(changed.map((k) => [k, records[k]])))
     applying = false
   }
+  for (const id of deleted) void forgetProfile(id)
   const body = JSON.stringify(out)
   if (body !== JSON.stringify(remote)) await fetch('/api/sync', { method: 'PUT', headers: { 'x-sync-key': key, 'content-type': 'application/json' }, body, keepalive: body.length < 60_000 })
 }

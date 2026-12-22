@@ -221,7 +221,7 @@ export class XtreamClient implements ProviderClient {
       ...params,
     })
     // Recusa (403) recente do mesmo pedido: telas diferentes pedem a mesma categoria logo apos a falha; repetir so gasta a cota do provedor.
-    const recusaKey = action ? `${this.creds.baseUrl}|${query.toString()}` : null
+    const recusaKey = action ? `${this.creds.baseUrl}|${this.creds.username}|${query.toString()}` : null
     if (recusaKey && (recusas.get(recusaKey) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403)
     const headers = { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password }
     const res = await xtreamQueue.schedule(
@@ -393,7 +393,8 @@ export class XtreamClient implements ProviderClient {
       streamId: data.movie_data.stream_id,
       name: data.info.name,
       streamIcon: proxyImage(data.info.movie_image || data.info.cover_big),
-      categoryId: data.movie_data.category_id,
+      // Painel que manda numero aqui e texto na lista de categorias: sem o String o bloqueio infantil nunca achava a categoria.
+      categoryId: String(data.movie_data.category_id ?? ''),
       rating: data.info.rating,
       added: null,
       containerExtension: data.movie_data.container_extension || 'mp4',
@@ -503,7 +504,7 @@ export class XtreamClient implements ProviderClient {
       seriesId,
       name: data.info.name,
       cover: proxyImage(data.info.cover),
-      categoryId: data.info.category_id,
+      categoryId: String(data.info.category_id ?? ''),
       rating: data.info.rating,
       plot: data.info.plot,
       genre: data.info.genre,

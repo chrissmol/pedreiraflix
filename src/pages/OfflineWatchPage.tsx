@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import VideoPlayer from '../components/VideoPlayer'
 import { nativeDownloads, nativeFileSrc } from '../lib/nativeDownloads'
 import { useGoBack } from '../hooks/useGoBack'
+import { isFinished } from '../lib/finished'
 import { getDownload, getDownloadBlob } from '../lib/offlineStore'
 import type { DownloadRecord } from '../lib/offlineStore'
 import { useLibraryStore } from '../store/library'
@@ -28,6 +29,7 @@ export default function OfflineWatchPage({ downloadKey }: OfflineWatchPageProps)
   const removeProgress = useLibraryStore((s) => s.removeProgress)
   const markWatched = useLibraryStore((s) => s.markWatched)
   const lastSaved = useRef(0)
+  const lastPosition = useRef(0)
 
   const [record, setRecord] = useState<DownloadRecord | null | undefined>(undefined) // undefined = loading, null = not found
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
@@ -83,9 +85,11 @@ export default function OfflineWatchPage({ downloadKey }: OfflineWatchPageProps)
   function handleProgress(current: number, duration: number) {
     if (!duration) return
     const now = Date.now()
-    if (now - lastSaved.current < 5000) return
+    // Grava de 5 em 5 s, e na hora quando a pessoa pula (quem saia logo depois do pulo perdia a posicao; 10 s = 5 s em 2x).
+    if (now - lastSaved.current < 5000 && Math.abs(current - lastPosition.current) <= 10) return
     lastSaved.current = now
-    if (current / duration > 0.95) {
+    lastPosition.current = current
+    if (isFinished(r.kind, current, duration)) {
       removeProgress(profileId, progressKey)
       markWatched(profileId, progressKey)
       return

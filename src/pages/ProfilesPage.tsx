@@ -4,6 +4,7 @@ import { Check, ChevronLeft, Lock, Plus, Settings, Shield, Trash, Unlock } from 
 import ConfirmDialog from '../components/ConfirmDialog'
 import { isTv } from '../lib/device'
 import PinPrompt from '../components/PinPrompt'
+import { forgetProfile } from '../lib/forgetProfile'
 import { useAppLockStore } from '../store/appLock'
 import { type Profile, useActiveAccountId, useActiveProfile, useProfiles, useProfilesStore } from '../store/profiles'
 
@@ -457,10 +458,11 @@ export default function ProfilesPage() {
 
       {deleteTarget && (
         <ConfirmDialog
-          message={`Excluir o perfil "${deleteTarget.name}"? A lista e o histórico dele serão perdidos.`}
+          message={`Excluir o perfil "${deleteTarget.name}"? A lista, o histórico e os downloads dele serão perdidos.`}
           onCancel={() => setDeleteTarget(null)}
           onConfirm={() => {
             removeProfile(accId, deleteTarget.id)
+            void forgetProfile(deleteTarget.id)
             setDeleteTarget(null)
           }}
         />
