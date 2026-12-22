@@ -123,3 +123,49 @@ test('a PIN-protected profile cannot be entered without the correct PIN', async 
   await pinDialog.getByLabel('PIN', { exact: true }).fill('4321')
   await expect(page).toHaveURL(/\/$/)
 })
+
+test('com o adulto escondido, a lista e o zapping do player pulam os canais adultos', async ({ page }) => {
+  await login(page)
+  await page.goto('/watch/live/202?name=x&canais=1')
+  const lista = page.getByRole('dialog', { name: 'Lista de canais' })
+  const vistas: string[] = []
+  for (let i = 0; i < 4; i++) {
+    await expect(lista.getByRole('listitem').first()).toBeVisible()
+    vistas.push((await lista.getByRole('list').innerText()).replace(/\s+/g, ' '))
+    await lista.getByRole('button', { name: 'Próxima categoria' }).click()
+  }
+  expect(vistas.join()).toContain('Futebol HD')
+  expect(vistas.join()).toContain('Canal Notícias 24h')
+  expect(vistas.join()).not.toContain('Adulto')
+})
+
+async function kidsSession(page: import('@playwright/test').Page) {
+  await login(page)
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('iptv-profiles')!)
+    for (const a of Object.values(saved.state.byAccount) as { profiles: { isKids?: boolean }[] }[]) for (const p of a.profiles) p.isKids = true
+    localStorage.setItem('iptv-profiles', JSON.stringify(saved))
+  })
+}
+
+test('perfil infantil: canal adulto nao abre nem quando o provedor recusa a lista adulta; canal comum abre', async ({ page }) => {
+  await kidsSession(page)
+  await page.route('**/api/xtream?*get_live_streams*category_id=9*', (r) => r.fulfill({ status: 403, body: 'x' }))
+  await page.goto('/watch/live/901')
+  await expect(page.getByText('Não deu para conferir')).toBeVisible()
+  await expect(page.locator('video')).toHaveCount(0)
+  await page.goto('/watch/live/101')
+  await expect(page.locator('video')).toHaveCount(1)
+})
+
+test('perfil infantil: filme adulto e bloqueado mesmo com category_id numerico no detalhe', async ({ page }) => {
+  await kidsSession(page)
+  await page.route('**/api/xtream?*get_vod_info*', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.movie_data.category_id = Number(json.movie_data.category_id)
+    await r.fulfill({ json })
+  })
+  await page.goto('/watch/movie/9')
+  await expect(page.getByText('Conteúdo bloqueado para este perfil')).toBeVisible()
+  await expect(page.locator('video')).toHaveCount(0)
+})

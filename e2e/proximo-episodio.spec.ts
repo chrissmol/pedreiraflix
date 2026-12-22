@@ -32,6 +32,18 @@ test('episodio terminado nos creditos poe o proximo em "Continuar assistindo"', 
   await expect(page.getByRole('button', { name: /T1E1 - Episódio 1/ })).toHaveCount(0)
 })
 
+test('pular para os creditos logo depois de uma gravacao tambem conta como visto', async ({ page }) => {
+  await page.goto('/movies/1')
+  await page.getByRole('button', { name: 'Assistir' }).click()
+  const library = () => page.evaluate(() => localStorage.getItem('iptv-library') ?? '')
+  await expect.poll(library, { intervals: [50] }).toContain('"positionSeconds"')
+  await page.locator('video').evaluate((v: HTMLVideoElement) => {
+    v.pause()
+    v.currentTime = v.duration - 1.5
+  })
+  await expect.poll(library).toContain('"watched":{"')
+})
+
 test('filme parado nos creditos sai de "Continuar assistindo"', async ({ page }) => {
   await page.goto('/movies/1')
   await page.getByRole('button', { name: 'Assistir' }).click()

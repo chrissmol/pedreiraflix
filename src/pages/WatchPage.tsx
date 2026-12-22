@@ -12,7 +12,7 @@ import { formatEpgTime, useShortEpg } from '../hooks/useShortEpg'
 import { arrangeCategories } from '../lib/categoryPrefs'
 import { isFinished } from '../lib/finished'
 import { useHideAdult } from '../hooks/useHideAdult'
-import { isCategoryBlocked } from '../lib/parentalControl'
+import { isAdultCategoryName, isCategoryBlocked } from '../lib/parentalControl'
 import OfflineWatchPage from './OfflineWatchPage'
 import { updateSeriesDone, useLibraryStore } from '../store/library'
 import { useActiveProfile, useActiveProfileId } from '../store/profiles'
@@ -55,6 +55,7 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   const markWatched = useLibraryStore((s) => s.markWatched)
   const existingProgress = useLibraryStore((s) => s.progress[`${profileId}:${kind}-${id}`])
   const lastSaved = useRef(0)
+  const lastPosition = useRef(0)
 
   // Canal aberto entra em "Recentes" da tela de canais.
   const addRecentLive = useLibraryStore((s) => s.addRecentLive)
@@ -116,22 +117,33 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   // Reuses the same cache keys as useLiveCatalog, so this is instant if Canais was already visited.
   const [liveChannels, setLiveChannels] = useState<LiveChannel[]>([])
   const [liveCategories, setLiveCategories] = useState<Category[]>([])
+  const [liveDone, setLiveDone] = useState(false)
+  // Canais das categorias adultas, quando elas estao escondidas: ficam fora da lista e do zapping e barram o link direto.
+  const [adultLive, setAdultLive] = useState<Set<number> | 'falhou' | null>(null)
   useEffect(() => {
     if (!client || kind !== 'live') return
     let cancelled = false
     async function load() {
       // Mesma ordem e categorias escondidas da tela de canais, para o zapping nao cair numa categoria escondida.
-      const categories = arrangeCategories('live', await cached('live:categories', () => client!.getLiveCategories()), hiddenCategories, categoryOrder)
+      const all = await cached('live:categories', () => client!.getLiveCategories())
       if (cancelled) return
+      const items = (c: Category) => cached(`live:items:${c.categoryId}`, () => client!.getLiveStreams(c.categoryId))
+      if (hideAdult) {
+        Promise.all(all.filter((c) => isAdultCategoryName(c.categoryName)).map(items))
+          .then((lists) => !cancelled && setAdultLive(new Set(lists.flat().map((c) => c.streamId))))
+          .catch(() => !cancelled && setAdultLive('falhou'))
+      }
+      const allowed = hideAdult ? all.filter((c) => !isAdultCategoryName(c.categoryName)) : all
+      const categories = arrangeCategories('live', allowed, hiddenCategories, categoryOrder)
       setLiveCategories(categories)
       // Canal a canal, sem derrubar tudo se uma categoria falhar (429/instavel do provedor): antes um Promise.all
       // unico deixava a lista de canais e o zapping sem aparecer enquanto qualquer categoria nao carregasse.
       const lists: LiveChannel[][] = categories.map(() => [])
       await Promise.all(
         categories.map((c, i) =>
-          cached(`live:items:${c.categoryId}`, () => client!.getLiveStreams(c.categoryId))
-            .then((items) => {
-              lists[i] = items
+          items(c)
+            .then((channels) => {
+              lists[i] = channels
               if (!cancelled) setLiveChannels(lists.flat())
             })
             .catch(() => {}),
@@ -139,11 +151,13 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
       )
       if (!cancelled && lists.flat().length === 0) setCheckFailed(true)
     }
-    load().catch(() => !cancelled && setCheckFailed(true))
+    load()
+      .catch(() => !cancelled && setCheckFailed(true))
+      .finally(() => !cancelled && setLiveDone(true))
     return () => {
       cancelled = true
     }
-  }, [client, kind, hiddenCategories, categoryOrder, attempt])
+  }, [client, kind, hideAdult, hiddenCategories, categoryOrder, attempt])
 
   // Memoized so identity stays stable across renders: VideoPlayer's keydown effect depends on these
   // callbacks and re-subscribes whenever they change, and a fresh closure on every render opened a
@@ -252,7 +266,21 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
     }
     // Wait for the data each kind's category lookup depends on, rather than checking too early and
     // momentarily deciding "not blocked" before it's actually loaded.
-    if (kind === 'live' && liveChannels.length === 0) return
+    if (kind === 'live') {
+      const listed = liveChannels.some((c) => c.streamId === Number(id))
+      // Lista adulta recusada pelo provedor: espera achar o canal numa categoria liberada; se nao achar, o perfil infantil nao abre.
+      if (!listed && (adultLive === null || (adultLive === 'falhou' && !liveDone))) {
+        if (isKids) setCheckingProfile(true)
+        return
+      }
+      if (!listed && adultLive === 'falhou' && isKids) {
+        setCheckFailed(true) // com Tentar de novo
+        return
+      }
+      setBlocked(!listed && adultLive instanceof Set && adultLive.has(Number(id)))
+      setCheckingProfile(false)
+      return
+    }
     if (kind === 'series' && !seriesDetails) return
     // Perfil infantil espera o resultado antes de tocar; os outros tocam enquanto a checagem roda (fica bloqueado se for adulto).
     if (isKids) setCheckingProfile(true)
@@ -260,8 +288,7 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
     const watchKind = kind
     async function check() {
       let categoryId: string | null | undefined
-      if (watchKind === 'live') categoryId = liveChannels.find((c) => c.streamId === Number(id))?.categoryId
-      else if (watchKind === 'series') categoryId = seriesDetails?.categoryId
+      if (watchKind === 'series') categoryId = seriesDetails?.categoryId
       else categoryId = (await cached(`movie-info:${id}`, () => client!.getVodInfo(Number(id)))).categoryId
       if (cancelled) return
       setBlocked(await isCategoryBlocked(client!, watchKind, categoryId))
@@ -276,7 +303,7 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
     return () => {
       cancelled = true
     }
-  }, [client, kind, id, hideAdult, isKids, liveChannels, seriesDetails, attempt])
+  }, [client, kind, id, hideAdult, isKids, liveChannels, liveDone, adultLive, seriesDetails, attempt])
 
   const nextEpisode = useMemo(() => {
     if (!seriesDetails || kind !== 'series') return null
@@ -312,8 +339,10 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
   function handleProgress(current: number, duration: number) {
     if (!id || (kind !== 'movie' && kind !== 'series') || !duration) return
     const now = Date.now()
-    if (now - lastSaved.current < 5000) return
+    // Grava de 5 em 5 s, e na hora quando a pessoa pula (quem saia logo depois do pulo perdia a posicao; 10 s = 5 s em 2x).
+    if (now - lastSaved.current < 5000 && Math.abs(current - lastPosition.current) <= 10) return
     lastSaved.current = now
+    lastPosition.current = current
     if (isFinished(kind, current, duration)) {
       removeProgress(profileId, `${kind}-${id}`)
       markWatched(profileId, `${kind}-${id}`)
@@ -365,6 +394,8 @@ function OnlineWatchPage({ kind, id }: { kind?: 'live' | 'movie' | 'series' | 'o
           message="Não deu para conferir se este conteúdo é liberado para o perfil infantil."
           onRetry={() => {
             setCheckFailed(false)
+            setAdultLive(null)
+            setLiveDone(false)
             setAttempt((n) => n + 1)
           }}
         />

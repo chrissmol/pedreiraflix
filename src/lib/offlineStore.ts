@@ -55,9 +55,15 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode)
     const request = fn(tx.objectStore(name))
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-    tx.oncomplete = () => db.close()
+    // So vale depois do commit: com o disco cheio o put "da certo" e a transacao e desfeita em seguida (video com buraco).
+    tx.oncomplete = () => {
+      db.close()
+      resolve(request.result)
+    }
+    tx.onabort = () => {
+      db.close()
+      reject(tx.error ?? new DOMException('gravacao desfeita', 'AbortError'))
+    }
   })
 }
 
