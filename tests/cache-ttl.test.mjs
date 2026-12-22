@@ -18,3 +18,16 @@ test('entrada em memoria com mais de 15 min devolve a velha e atualiza em segund
     Date.now = real
   }
 })
+
+// O Inicio e o "Em alta" pedem as mesmas categorias no mesmo instante: cada uma saia duas vezes para o provedor.
+test('dois pedidos iguais ao mesmo tempo viram um so', async () => {
+  let pedidos = 0
+  const loader = async () => ++pedidos
+  assert.deepEqual(await Promise.all([cached('dupla', loader), cached('dupla', loader)]), [1, 1])
+  assert.equal(pedidos, 1)
+})
+
+test('pedido que falhou nao fica preso: o proximo tenta de novo', async () => {
+  await assert.rejects(cached('falha', async () => { throw new Error('x') }))
+  assert.equal(await cached('falha', async () => 'ok'), 'ok')
+})

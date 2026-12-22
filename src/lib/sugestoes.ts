@@ -16,12 +16,24 @@ export function aiTitles(params: { q: string } | { like: string; kind: 'movie' |
 // "Interestelar (2014) [4K]" e "interestelar" sao o mesmo titulo; o ano e os enfeites do provedor nao contam.
 const titleKey = (name: string) => searchKey(displayTitle(name).replace(/\(\d{4}\)/g, ''))
 
+// Nome -> titulo do catalogo inteiro, por lista de grupos: "Em alta", "Parecidos" e a saga (uma vez por parte) procuravam
+// em dezenas de milhares de nomes a cada chamada.
+const indexes = new WeakMap<object, Map<string, unknown>>()
+
 /** Acha no catalogo os titulos sugeridos, pelo nome exato (sem acento, enfeites e ano), na ordem da sugestao. */
 export function findInCatalog<T extends { name: string }>(groups: { items: T[] }[], titles: string[]): T[] {
   if (titles.length === 0) return []
-  const byKey = new Map<string, T>()
-  for (const g of groups) for (const item of g.items) if (!byKey.has(titleKey(item.name))) byKey.set(titleKey(item.name), item)
-  const found = titles.map((t) => byKey.get(titleKey(t))).filter((x): x is T => !!x)
+  let byKey = indexes.get(groups) as Map<string, T> | undefined
+  if (!byKey) {
+    indexes.set(groups, (byKey = new Map<string, T>()))
+    for (const g of groups) {
+      for (const item of g.items) {
+        const key = titleKey(item.name)
+        if (!byKey.has(key)) byKey.set(key, item)
+      }
+    }
+  }
+  const found = titles.map((t) => byKey!.get(titleKey(t))).filter((x): x is T => !!x)
   return [...new Set(found)]
 }
 

@@ -66,6 +66,17 @@ export interface SearchHit<T> {
   rank: number
 }
 
+// Obra de cada item do catalogo: a mesma lista e procurada de novo a cada letra.
+const worksCache = new WeakMap<object, Map<object, string>>()
+function worksOf(groups: { items: { name: string }[] }[]): Map<object, string> {
+  let works = worksCache.get(groups)
+  if (!works) {
+    const all = groups.flatMap((g) => g.items)
+    worksCache.set(groups, (works = new Map(workKeys(all).map((k, i) => [all[i], k]))))
+  }
+  return works
+}
+
 /** Busca no catalogo com a mesma regra nas sugestoes e na pagina de resultados: nome primeiro (por relevancia), depois
  * itens que so batem pela categoria ("terror" traz os filmes da categoria Terror). Sem nenhum acerto, tenta de novo
  * aceitando um erro de digitacao por palavra. */
@@ -79,8 +90,7 @@ export function searchCatalog<T extends { name: string; streamId?: number; serie
   if (!query) return []
   const words = query.split(' ')
   const best = new Map<unknown, SearchHit<T>>()
-  const all = byWork ? groups.flatMap((g) => g.items) : []
-  const keys = byWork ? new Map(workKeys(all).map((k, i) => [all[i], k])) : null
+  const keys = byWork ? worksOf(groups) : null
   const keep = (item: T, r: number) => {
     const id = keys ? keys.get(item) : (item.streamId ?? item.seriesId ?? item.name)
     const prev = best.get(id)

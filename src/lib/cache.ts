@@ -117,18 +117,52 @@ export async function cached<T>(rawKey: string, loader: () => Promise<T>): Promi
   }
   if (inFlight.has(key)) return inFlight.get(key) as Promise<T>
 
-  const persisted = await readPersisted<T>(key)
-  if (persisted !== undefined) {
+  // Marcado antes de ler o aparelho: duas telas pedindo a mesma lista ao mesmo tempo (Inicio e "Em alta") passavam as duas
+  // por aqui e cada uma pedia ao provedor (medido: cada categoria saia duas vezes na 1a abertura).
+  const first = readPersisted<T>(key).then((persisted) => {
+    if (persisted === undefined) return refresh(key, loader)
+    inFlight.delete(key)
+    // `preload` pode ter trazido a mesma entrada enquanto isso: fica a que ja esta em uso.
+    if (store.has(key)) return store.get(key) as T
     store.set(key, persisted.value)
     stamps.set(key, persisted.ts)
     if (persisted.isStale) refresh(key, loader).catch(() => {})
     return persisted.value
-  }
+  })
+  inFlight.set(key, first)
+  return first
+}
 
-  return refresh(key, loader)
+const preloads = new Map<string, Promise<void>>()
+
+/** Traz do aparelho para a memoria, numa leitura so, tudo que comeca com `rawPrefix`. O catalogo tem centenas de categorias:
+ * lidas uma a uma, a tela era refeita varias vezes no meio do caminho. Sem IndexedDB ou com erro, `cached` segue sozinho. */
+export function preload(rawPrefix: string): Promise<void> {
+  const prefix = `${scope}|${rawPrefix}`
+  let running = preloads.get(prefix)
+  if (!running) {
+    running = withStore<PersistedEntry<unknown>[]>('readonly', (s) => s.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))
+      .then((entries) => {
+        for (const { key, value, ts } of entries) {
+          if (store.has(key) || Date.now() - ts > STALE_MS) continue
+          store.set(key, value)
+          stamps.set(key, ts)
+        }
+      })
+      .catch(() => {})
+    preloads.set(prefix, running)
+  }
+  return running
+}
+
+/** O que ja esta na memoria, sem esperar nada: a tela que volta (Voltar, trocar de menu) desenha pronta no primeiro
+ * quadro. Nao renova o prazo: quem usa isto chama `cached` em seguida. */
+export function peek<T>(rawKey: string): T | undefined {
+  return store.get(`${scope}|${rawKey}`) as T | undefined
 }
 
 export function clearCache() {
+  preloads.clear()
   store.clear()
   stamps.clear()
   inFlight.clear()

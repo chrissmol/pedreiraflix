@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMovieCatalog, useSeriesCatalog } from '../hooks/useCatalog'
-import { versionLabel, workKeys } from '../lib/versions'
+import type { Movie, SeriesItem } from '../types'
+import { baseKey, versionLabel, workKeys } from '../lib/versions'
 
 /** "Versoes": as outras vezes que o provedor cadastrou esta obra (dublado, legendado, 4K). Nas listas elas viram um
  * cartao so (lib/versions); aqui se escolhe qual abrir. Procura no catalogo todo, porque cada versao pode estar numa
@@ -9,24 +10,28 @@ import { versionLabel, workKeys } from '../lib/versions'
 export function MovieVersions({ id }: { id: number }) {
   const { groups } = useMovieCatalog()
   const all = useMemo(() => groups.flatMap((g) => g.items.flatMap((m) => m.versions ?? [m])), [groups])
-  return <Versions items={all.map((m) => ({ id: m.streamId, name: m.name }))} id={id} path="/movies" />
+  return <Versions items={all} id={id} path="/movies" />
 }
 
 export function SeriesVersions({ id }: { id: number }) {
   const { groups } = useSeriesCatalog()
   const all = useMemo(() => groups.flatMap((g) => g.items.flatMap((s) => s.versions ?? [s])), [groups])
-  return <Versions items={all.map((s) => ({ id: s.seriesId, name: s.name }))} id={id} path="/series" />
+  return <Versions items={all} id={id} path="/series" />
 }
 
-function Versions({ items, id, path }: { items: { id: number; name: string }[]; id: number; path: string }) {
+const idOf = (i: Movie | SeriesItem) => ('seriesId' in i ? i.seriesId : i.streamId)
+
+function Versions({ items, id, path }: { items: (Movie | SeriesItem)[]; id: number; path: string }) {
   const navigate = useNavigate()
   const versions = useMemo(() => {
-    const self = items.find((i) => i.id === id)
-    if (!self) return []
-    const keys = workKeys(items)
-    const key = keys[items.indexOf(self)]
+    const found = items.find((i) => idOf(i) === id)
+    if (!found) return []
+    // Tela de um titulo so: basta comparar os de mesmo nome, nao o catalogo inteiro.
+    const same = items.filter((i) => baseKey(i) === baseKey(found)).map((i) => ({ id: idOf(i), name: i.name }))
+    const keys = workKeys(same)
+    const key = keys[same.findIndex((i) => i.id === id)]
     const seen = new Set<number>()
-    return items.filter((i, n) => keys[n] === key && !seen.has(i.id) && seen.add(i.id))
+    return same.filter((i, n) => keys[n] === key && !seen.has(i.id) && seen.add(i.id))
   }, [items, id])
   if (versions.length < 2) return null
   return (

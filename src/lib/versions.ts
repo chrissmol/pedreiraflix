@@ -3,25 +3,24 @@ import { searchKey } from './search.ts'
 
 type Named = { name: string; year?: string | null }
 
-const baseCache = new WeakMap<object, string>()
-function baseKey(item: Named): string {
-  let k = baseCache.get(item)
-  if (k === undefined) baseCache.set(item, (k = searchKey(withoutYear(displayTitle(item.name)))))
+// Nome limpo e ano de cada item: a regra roda sobre o catalogo inteiro (dezenas de milhares) a cada fileira montada.
+const infoCache = new WeakMap<object, { base: string; year: number | null }>()
+function info(item: Named) {
+  let k = infoCache.get(item)
+  if (k === undefined) infoCache.set(item, (k = { base: searchKey(withoutYear(displayTitle(item.name))), year: movieYear(item) }))
   return k
 }
+/** So itens com a mesma base podem ser a mesma obra. */
+export const baseKey = (item: Named) => info(item).base
 
 /** Uma chave por obra para cada item: nome limpo mais o ano. O provedor poe o "(2026)" so em algumas copias ("Maquina de
  * Guerra" e "Maquina de Guerra (2026)"): sem ano a copia entra na obra que ja tem ano; anos diferentes (refilmagens) ficam separados. */
 export function workKeys(items: Named[]): string[] {
   const groups = new Map<string, { id: string; year: number | null }[]>()
   const years = new Map<string, Set<number>>()
-  for (const item of items) {
-    const y = movieYear(item)
-    if (y) (years.get(baseKey(item)) ?? years.set(baseKey(item), new Set()).get(baseKey(item))!).add(y)
-  }
-  return items.map((item) => {
-    const base = baseKey(item)
-    const year = movieYear(item)
+  const infos = items.map(info)
+  for (const { base, year } of infos) if (year) (years.get(base) ?? years.set(base, new Set()).get(base)!).add(year)
+  return infos.map(({ base, year }) => {
     // Jumanji (1995) e Jumanji (2017): um "Jumanji" sem ano nao da para saber de qual e, fica sozinho.
     const lone = year === null && (years.get(base)?.size ?? 0) > 1
     const list = groups.get(base) ?? groups.set(base, []).get(base)!

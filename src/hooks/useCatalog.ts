@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { cached } from '../lib/cache'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cached, peek, preload } from '../lib/cache'
 import { arrangeCategories } from '../lib/categoryPrefs'
 import { useHideAdult } from './useHideAdult'
 import { isAdultCategoryName } from '../lib/parentalControl'
@@ -26,7 +26,51 @@ interface CategorizedCatalogState<T> {
 
 export type CatalogState<T> = CategorizedCatalogState<T> & { retry: () => void }
 
+// As primeiras fileiras aparecem logo; depois disso cada atualizacao refaz genero e versoes de tudo que ja chegou, e na
+// TV fraca uma a cada 250 ms ocupava o aparelho o carregamento inteiro (medido: 11 s de tela travada no Inicio).
 const FLUSH_MS = 250
+const FAST_FLUSHES = 2
+const SLOW_FLUSH_MS = 1500
+
+const LOADING = { categories: [], groups: [], loading: true, error: null }
+
+// Lista do provedor -> a mesma lista com as versoes juntadas. O Inicio usa o catalogo em varios lugares ao mesmo tempo
+// (fileiras, em alta, busca) e cada um juntava tudo de novo, a cada visita.
+const merged = new WeakMap<object, unknown>()
+function prepare<T>(kind: string, raw: T[]): T[] {
+  // Canal com o mesmo nome pode ser um reserva: so filmes e series juntam versoes.
+  if (kind === 'live') return raw
+  if (!merged.has(raw)) merged.set(raw, mergeVersions(raw as Movie[]))
+  return merged.get(raw) as T[]
+}
+
+/** O catalogo com o que ja esta na memoria (categoria que falta entra como "carregando"); null sem nada guardado. */
+function fromMemory<T>(kind: string, hideAdult: boolean, hidden?: string[], order?: string[], all = peek<Category[]>(`${kind}:categories`)): CategorizedCatalogState<T> | null {
+  if (!all) return null
+  // Applied on every read (not cached), so toggling "Mostrar conteúdo adulto" takes effect immediately
+  // without needing to refetch — the raw category list itself is never filtered in the cache.
+  const categories = arrangeCategories(kind, hideAdult ? all.filter((c) => !isAdultCategoryName(c.categoryName)) : all, hidden, order)
+  const groups = categories.map((category): CategoryGroup<T> => {
+    const raw = peek<T[]>(`${kind}:items:${category.categoryId}`)
+    return { category, items: raw ? prepare(kind, raw) : [], loading: !raw, error: null }
+  })
+  return { categories, groups, loading: false, error: null }
+}
+
+// Catalogo igual => mesma lista de grupos, tambem entre telas: o que se calcula dela (genero, streaming, busca) fica
+// guardado por essa referencia e nao e refeito a cada visita.
+const lastGroups = new Map<string, CategoryGroup<unknown>[]>()
+function stableGroups<T>(kind: string, groups: CategoryGroup<T>[]): CategoryGroup<T>[] {
+  const old = lastGroups.get(kind) as CategoryGroup<T>[] | undefined
+  const same = old?.length === groups.length && old.every((o, i) => {
+    const g = groups[i]
+    return o.category === g.category && o.items === g.items && o.loading === g.loading && o.error === g.error
+  })
+  if (same) return old!
+  // So o catalogo completo: as telas carregam em paralelo e a lista pela metade de uma tomava o lugar da pronta da outra.
+  if (groups.every((g) => !g.loading)) lastGroups.set(kind, groups)
+  return groups
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -95,12 +139,9 @@ function useCategorizedCatalog<T>(
   hiddenCategories: string[] | undefined,
   categoryOrder: string[] | undefined,
 ): CatalogState<T> {
-  const [state, setState] = useState<CategorizedCatalogState<T>>({
-    categories: [],
-    groups: [],
-    loading: true,
-    error: null,
-  })
+  const [state, setState] = useState<CategorizedCatalogState<T>>(
+    () => (client && fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder)) || LOADING,
+  )
   const requestId = useRef(0)
   const [attempt, setAttempt] = useState(0)
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
@@ -111,30 +152,24 @@ function useCategorizedCatalog<T>(
     let cancelled = false
     const myRequest = ++requestId.current
     // oxlint-disable-next-line react/set-state-in-effect -- this effect starts a new provider/catalog request.
-    setState({ categories: [], groups: [], loading: true, error: null })
+    setState(fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder) ?? LOADING)
 
-    cached(`${kind}:categories`, () => withRetry(() => loadCategories(client)))
-      .then((allCategories) => {
+    Promise.all([cached(`${kind}:categories`, () => withRetry(() => loadCategories(client))), preload(`${kind}:items:`)])
+      .then(([allCategories]) => {
         if (cancelled || myRequest !== requestId.current) return
-        // Applied on every read (not cached), so toggling "Mostrar conteúdo adulto" takes effect immediately
-        // without needing to refetch — the raw category list itself is never filtered in the cache.
-        const allowed = hideAdultCategories ? allCategories.filter((c) => !isAdultCategoryName(c.categoryName)) : allCategories
-        const categories = arrangeCategories(kind, allowed, hiddenCategories, categoryOrder)
-        const groups: CategoryGroup<T>[] = categories.map((category) => ({
-          category,
-          items: [],
-          loading: true,
-          error: null,
-        }))
-        setState({ categories, groups, loading: false, error: null })
+        const start = fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder, allCategories)!
+        setState(start)
+        const inMemory = new Map(start.groups.filter((g) => !g.loading).map((g) => [g.category.categoryId, g.items]))
 
         // Cada categoria que termina mudava o estado e refazia genero/versoes/filtros sobre TODOS os itens ja carregados
         // (custo = categorias x itens: 27 s de CPU parada em /filmes com 25 mil itens). As que terminam juntas entram
         // numa atualizacao so, no maximo a cada FLUSH_MS.
         const pending = new Map<string, Partial<CategoryGroup<T>>>()
         let timer: ReturnType<typeof setTimeout> | null = null
+        let flushes = 0
         const flush = () => {
           timer = null
+          flushes++
           if (cancelled || myRequest !== requestId.current || pending.size === 0) return
           const batch = new Map(pending)
           pending.clear()
@@ -145,7 +180,7 @@ function useCategorizedCatalog<T>(
         }
         const update = (id: string, patch: Partial<CategoryGroup<T>>) => {
           pending.set(id, patch)
-          timer ??= setTimeout(flush, FLUSH_MS)
+          timer ??= setTimeout(flush, flushes < FAST_FLUSHES ? FLUSH_MS : SLOW_FLUSH_MS)
         }
 
         // Disjuntor: o provedor recusando (403) varias categorias seguidas sem nenhuma dar certo e bloqueio da conta/IP,
@@ -153,7 +188,7 @@ function useCategorizedCatalog<T>(
         let okCount = 0
         let blockedStreak = 0
         let tripped: string | null = null
-        const tasks = categories.map((category) => async () => {
+        const tasks = start.categories.map((category) => async () => {
           if (tripped) {
             update(category.categoryId, { loading: false, error: tripped })
             return
@@ -162,12 +197,11 @@ function useCategorizedCatalog<T>(
             const raw = await cached(`${kind}:items:${category.categoryId}`, () =>
               withRetry(() => loadItemsForCategory(client, category.categoryId)),
             )
-            // Canal com o mesmo nome pode ser um reserva: so filmes e series juntam versoes.
             okCount++
             blockedStreak = 0
-            const items = kind === 'live' ? raw : (mergeVersions(raw as Movie[]) as T[])
+            const items = prepare(kind, raw)
             if (cancelled || myRequest !== requestId.current) return
-            update(category.categoryId, { items, loading: false })
+            if (inMemory.get(category.categoryId) !== items) update(category.categoryId, { items, loading: false })
           } catch (err) {
             if (cancelled || myRequest !== requestId.current) return
             const msg = friendlyCatalogError(err)
@@ -206,7 +240,8 @@ function useCategorizedCatalog<T>(
     }
   }, [kind, client, loadCategories, loadItemsForCategory, hideAdultCategories, hiddenCategories, categoryOrder, attempt])
 
-  return { ...state, retry }
+  const groups = useMemo(() => stableGroups(kind, state.groups), [kind, state.groups])
+  return { ...state, groups, retry }
 }
 
 export function useLiveCatalog() {
