@@ -108,7 +108,10 @@ test.describe('TV', () => {
 
 async function esquecerContas(page: Page, qtd: number) {
   await abrirTrocarConta(page)
-  for (let i = 0; i < qtd; i++) await page.getByRole('button', { name: /^Esquecer conta/ }).first().click()
+  for (let i = 0; i < qtd; i++) {
+    await page.getByRole('button', { name: /^Esquecer conta/ }).first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Esquecer' }).click()
+  }
 }
 
 test('Esquecer a ultima conta salva mostra o formulario de conectar, sem recarregar', async ({ page }) => {
@@ -149,6 +152,9 @@ test.describe('TV esquecer', () => {
     for (let i = 0; i < 20 && !(await trocar.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await page.getByRole('button', { name: /^Esquecer conta/ }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancelar' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Conecte sua conta ou lista' })).toBeVisible()
     await expect(page.getByLabel('Endereço do servidor')).toBeVisible()

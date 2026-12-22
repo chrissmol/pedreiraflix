@@ -138,6 +138,12 @@ export default function JuntoSync() {
     }
   }, [code, path, target])
 
+  // A espera e so do titulo que a sala esta abrindo: quem troca de titulo no meio dela larga a espera, senao o video novo
+  // nao toca aqui e a troca nunca chega nos outros.
+  useEffect(() => {
+    if (path && useJunto.getState().waiting && room.current && room.current.path !== path) useJunto.setState({ waiting: null, ready: false })
+  }, [path])
+
   // Espera de titulo novo: segura o video pausado, avisa "pronto" quando ele pode tocar e, no fim, o aparelho que abriu da o play.
   useEffect(() => {
     if (!code || !waiting) return

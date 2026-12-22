@@ -1,5 +1,6 @@
 import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import ConfirmDialog from '../components/ConfirmDialog'
 import ParearTv from '../components/ParearTv'
 import { guardarGrupo } from '../lib/grupo'
 import { isTv } from '../lib/device'
@@ -7,6 +8,7 @@ import { canNativeGet } from '../lib/nativeHttp'
 import { entrarComPareamento } from '../lib/pareamento'
 import { Calendar, Eye, EyeOff, FileArrowDown, ListIcon, Lock, Pencil, Shield, Trash, Tv, User } from '../components/icons'
 import { editXtreamAccount, normalizeCredentials, signIn, signInM3u, signInSavedAccount } from '../lib/session'
+import { tvEnter } from '../lib/spatialNav'
 import { GROUP_CODE_MSG, XtreamApiError, XtreamClient } from '../lib/xtream'
 import { type SavedAccount, useAccountsStore } from '../store/accounts'
 import { useAuthStore } from '../store/auth'
@@ -104,12 +106,18 @@ export default function LoginPage() {
     }
   }, [accounts.length])
 
+  // TV: abre com o foco no primeiro item, como as outras telas.
+  useEffect(() => {
+    if (isTv) tvEnter()
+  }, [])
+
   const [showForm, setShowForm] = useState(accounts.length === 0)
   const [method, setMethod] = useState<LoginMethod>('xtream')
   const [manual, setManual] = useState(false)
   const [pairOff, setPairOff] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [forgetting, setForgetting] = useState<SavedAccount | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   // Editar conta Xtream: apelido, servidor, usuario e senha (o lapis do cartao da conta).
@@ -185,7 +193,8 @@ export default function LoginPage() {
 
   const choosing = accounts.length > 0 && !showForm
   // TV: o QR e a primeira tela (cabe sem rolar, o formulario nao); "Digitar usuario e senha" abre o formulario de sempre.
-  const qrScreen = isTv && !switching && !choosing && !manual && !pairOff
+  const qrScreen = isTv && (!switching || showForm) && !choosing && !manual && !pairOff
+  const qrBack = manual && !pairOff // o formulario foi aberto a partir do QR
 
   return (
     // Rolavel por conta propria: o body do app nao rola (index.css) e o login fica fora do Layout, entao numa tela
@@ -213,6 +222,11 @@ export default function LoginPage() {
             <button type="button" onClick={() => setManual(true)} className="brand-focus h-12 w-full rounded-full border border-dashed border-outline-strong text-label-md text-on-surface-variant">
               Digitar usuário e senha
             </button>
+            {accounts.length > 0 && (
+              <button type="button" onClick={() => setShowForm(false)} className="mt-2 h-10 w-full rounded-full text-label-md text-on-surface-variant hover:text-white">
+                Voltar às contas salvas
+              </button>
+            )}
           </>
         )}
 
@@ -328,10 +342,7 @@ export default function LoginPage() {
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => {
-                      refocusForm.current = accounts.length === 1
-                      removeAccount(account.id)
-                    }}
+                    onClick={() => setForgetting(account)}
                     aria-label={`Esquecer conta ${accountLabel(account)}`}
                     title="Esquecer esta conta"
                     className="shrink-0 rounded-2xl border border-outline-soft bg-surface-container px-3 text-on-surface-muted transition-colors hover:border-live/40 hover:text-live sm:px-3.5"
@@ -369,7 +380,7 @@ export default function LoginPage() {
         {(showForm || accounts.length === 0) && !qrScreen && (
           // Real name/autocomplete attributes let the browser's password manager offer to save and autofill these.
           <form onSubmit={handleSubmit} autoComplete="on">
-            <div className="mb-5 grid grid-cols-3 gap-1 rounded-full sm:mb-6 border border-outline-soft bg-surface-container p-1">
+            <div className={`mb-5 grid gap-1 rounded-full sm:mb-6 border border-outline-soft bg-surface-container p-1 ${qrBack ? 'grid-cols-4' : 'grid-cols-3'}`}>
               {methods.map((m) => (
                 <button
                   key={m.id}
@@ -387,6 +398,12 @@ export default function LoginPage() {
                   <span className="hidden sm:inline">{m.label}</span>
                 </button>
               ))}
+              {/* Na fila dos metodos: uma linha a mais faria o formulario rolar na TV. */}
+              {qrBack && (
+                <button type="button" onClick={() => setManual(false)} aria-label="Entrar com o celular (QR code)" className="rounded-full px-2 py-2.5 text-body-sm font-semibold text-on-surface-variant hover:text-white">
+                  QR code
+                </button>
+              )}
             </div>
 
             <div className="login-fields space-y-4 sm:space-y-5">
@@ -582,6 +599,18 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
+      {forgetting && (
+        <ConfirmDialog
+          message={`Esquecer a conta ${accountLabel(forgetting)}? Para entrar nela de novo será preciso digitar os dados do provedor.`}
+          confirmLabel="Esquecer"
+          onCancel={() => setForgetting(null)}
+          onConfirm={() => {
+            refocusForm.current = accounts.length === 1
+            removeAccount(forgetting.id)
+            setForgetting(null)
+          }}
+        />
+      )}
     </main>
   )
 }

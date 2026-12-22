@@ -15,7 +15,7 @@ export const useAppLockStore = create<AppLockState>()(
     (set) => ({
       pin: undefined,
       unlocked: false,
-      setPin: (pin) => set({ pin: pin || undefined, unlocked: !pin }),
+      setPin: (pin) => set({ pin: pin || undefined, unlocked: true }), // quem acabou de definir ja sabe o PIN: so pede na proxima abertura
       unlock: () => set({ unlocked: true }),
     }),
     { name: 'iptv-app-lock', partialize: (s) => ({ pin: s.pin }) },
