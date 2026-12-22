@@ -356,9 +356,12 @@ async function stream(request, url, env) {
     session = await openSession(env.STREAM_KEY, sid)
     // Chave trocada ou codigo adulterado: o app pede um codigo novo no proximo login/abertura.
     if (!session) return new Response('invalid stream session', { status: 401 })
-    target = targetFor(session, url.searchParams.get('p'))
-    if (!target) return new Response('invalid path', { status: 400 })
-  } else {
+    if (!url.searchParams.has('url')) {
+      target = targetFor(session, url.searchParams.get('p'))
+      if (!target) return new Response('invalid path', { status: 400 })
+    }
+  }
+  if (!target) {
     try {
       target = new URL(url.searchParams.get('url'))
     } catch {
@@ -607,7 +610,8 @@ async function imdbRating(imdbId, env) {
   if (!env.OMDB_KEY) return undefined
   if (!/^tt\d+$/.test(imdbId || '')) return null
   const result = await omdbLookup(imdbId, env)
-  await countOmdb(env, result === undefined ? 'failed' : result === null ? 'noRating' : 'rated')
+  // So no log (wrangler tail): contar no KV gastava 1 das 1.000 gravacoes do dia por capa, e sem elas o feedback se perde.
+  console.log(JSON.stringify({ source: 'omdb', outcome: result === undefined ? 'failed' : result === null ? 'noRating' : 'rated' }))
   return result
 }
 
@@ -631,19 +635,6 @@ async function omdbLookup(imdbId, env) {
   } catch {
     return undefined
   }
-}
-
-// Contador diario de consultas ao OMDb no KV NOTAS (chave omdb:AAAA-MM-DD, guardada 7 dias): rated / noRating /
-// failed (limite do dia, fora do ar). Ver: wrangler kv key get --binding NOTAS omdb:2026-11-05
-// shortcut: ler-e-gravar sem trava; no pico perde algumas contagens, serve para ter a ordem de grandeza.
-async function countOmdb(env, outcome) {
-  if (!env.NOTAS) return
-  const key = `omdb:${new Date().toISOString().slice(0, 10)}`
-  try {
-    const day = (await env.NOTAS.get(key, 'json')) || { rated: 0, noRating: 0, failed: 0 }
-    day[outcome]++
-    await env.NOTAS.put(key, JSON.stringify(day), { expirationTtl: 7 * 86400 })
-  } catch {}
 }
 
 // Series cast and episode thumbnails from TVmaze (free, no key; CC BY-SA, so the app credits it), keyed by
@@ -782,6 +773,8 @@ async function generos(url, env) {
   if (!pages[0].ok) return none(`discover-${pages[0].status}`)
   const ids = (await Promise.all(pages.filter((r) => r.ok).map((r) => r.json()))).flatMap((d) => (d.results || []).map((r) => r.id))
   const body = { ids }
+  // Pagina recusada (429 do TMDB): responde o que tem, mas nao guarda a lista incompleta por 30 dias.
+  if (!pages.every((r) => r.ok)) return Response.json(body, { headers: { 'cache-control': 'no-store' } })
   await notasPut(env, key, body)
   return answer(body)
 }
@@ -811,6 +804,7 @@ async function streaming(url, env) {
   if (!pages[0].ok) return none(`discover-${pages[0].status}`)
   const ids = (await Promise.all(pages.filter((r) => r.ok).map((r) => r.json()))).flatMap((d) => (d.results || []).map((r) => r.id))
   const body = { ids }
+  if (!pages.every((r) => r.ok)) return Response.json(body, { headers: { 'cache-control': 'no-store' } })
   await notasPut(env, key, body)
   return answer(body)
 }

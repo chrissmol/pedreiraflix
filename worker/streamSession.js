@@ -70,7 +70,8 @@ export function targetFor(session, path) {
 }
 
 /** Para reescrever playlists HLS: um endereco do mesmo painel com as credenciais no caminho volta para a forma
- * cifrada; o resto (CDN com token, outro host) segue em ?url= como sempre. */
+ * cifrada; o resto (CDN com token, outro host) vai em url=. A sessao segue junto: Chromecast, AirPlay e TV sem cookie nao
+ * mandam o codigo do grupo, e sem ela a lista abria mas todo trecho voltava 401. */
 export function proxiedRef(absUrl, session, sid) {
   if (session) {
     const marker = `/${encodeURIComponent(session.u)}/${encodeURIComponent(session.p)}/`
@@ -78,6 +79,7 @@ export function proxiedRef(absUrl, session, sid) {
       const path = absUrl.slice(session.b.length).replace(marker, `/${U}/${P}/`)
       return `/api/stream?s=${sid}&p=${encodeURIComponent(path)}`
     }
+    return `/api/stream?s=${sid}&url=${encodeURIComponent(absUrl)}`
   }
   return `/api/stream?url=${encodeURIComponent(absUrl)}`
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import worker from '../../worker/index.js'
+import { sealSession } from '../../worker/streamSession.js'
 
 // Codigo do grupo: com GROUP_CODE o proxy so atende quem ja mandou o codigo; sem ele nada muda.
 const call = (path, env, { method = 'GET', body, cookie, token, ip = '7.7.7.7' } = {}) =>
@@ -49,4 +50,22 @@ test('com GROUP_CODE o proxy pede o codigo e o cookie libera', async () => {
 test('video com sessao cifrada passa sem cookie (Chromecast e AirPlay nao mandam cookie)', async () => {
   const res = await call('/api/stream?s=invalida&p=/x', { GROUP_CODE: 'abc' })
   assert.equal(await res.text(), 'invalid stream session')
+})
+
+test('canal com sessao cifrada: os trechos da lista tambem abrem sem cookie; sessao falsa nao abre nada', async () => {
+  const env = { GROUP_CODE: 'abc', STREAM_KEY: 'cGVkcmVpcmFmbGl4LWNoYXZlLWRlLXRlc3RlLTAxMjM=' }
+  const sid = await sealSession(env.STREAM_KEY, { base: 'http://painel.example', username: 'u', password: 'p' })
+  const pedidos = []
+  globalThis.fetch = async (url) => {
+    pedidos.push(String(url))
+    return String(url).endsWith('.m3u8')
+      ? new Response('#EXTM3U\n#EXTINF:2,\n/hls/tok/1.ts\n', { headers: { 'content-type': 'application/vnd.apple.mpegurl' } })
+      : new Response('ts')
+  }
+  const lista = await (await call(`/api/stream?s=${sid}&p=${encodeURIComponent('/live/~u/~p/1.m3u8')}`, env)).text()
+  const trecho = lista.split('\n')[2]
+  assert.equal((await call(trecho, env)).status, 200)
+  assert.equal(pedidos.at(-1), 'http://painel.example/hls/tok/1.ts')
+  assert.equal((await call(trecho.replace(sid, 'falsa'), env)).status, 401)
+  assert.equal((await call(`/api/stream?s=${sid}&url=${encodeURIComponent('http://127.0.0.1/')}`, env)).status, 403)
 })
