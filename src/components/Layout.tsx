@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
 import { isTv } from '../lib/device'
-import { moveFocusTv, moveFocusVertically, tvEnter } from '../lib/spatialNav'
+import { moveFocusVertically, tvEnter } from '../lib/spatialNav'
 import MobileNav from './MobileNav'
 import TopNav from './TopNav'
 import UpdatePrompt from './UpdatePrompt'
@@ -63,18 +63,7 @@ export default function Layout() {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
-      if (isTv) {
-        const dirs: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
-        const dir = dirs[e.key]
-        if (!dir) return
-        // Digitando num campo (busca, suporte), esquerda/direita movem o cursor do texto. Campo ainda travado (so passou
-        // por ele, sem OK) deixa a seta ir para o lado: e assim que se chega no X e no microfone da busca.
-        const field = document.activeElement
-        const typing =
-          (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && !('tvLock' in field.dataset) && (dir === 'left' || dir === 'right')
-        if (!typing && moveFocusTv(dir)) e.preventDefault()
-        return
-      }
+      if (isTv) return // installTvGuards cuida das setas em todas as telas
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
       if (moveFocusVertically(e.key === 'ArrowUp' ? 'up' : 'down')) e.preventDefault()
     }
@@ -184,7 +173,7 @@ export default function Layout() {
       {sessionWarning && (
         <div className="absolute inset-x-0 top-14 z-40 flex items-center justify-between gap-3 bg-rating/95 px-4 py-2 text-label-md text-black sm:top-16">
           <span>{sessionWarning}</span>
-          <button onClick={dismissWarning} className="shrink-0 rounded px-2 py-0.5 hover:bg-black/10">
+          <button onClick={dismissWarning} aria-label="Fechar aviso" className="shrink-0 rounded px-2 py-0.5 hover:bg-black/10">
             ✕
           </button>
         </div>

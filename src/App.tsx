@@ -46,61 +46,62 @@ function RouteFallback() {
 export default function App() {
   return (
     <GroupCodeGate>
-      <BrowserRouter>
-        <AppLockGate />
-        <AutoLogout />
-        <LibrarySync />
-        <ContinuarTv />
-        <OpenLastChannel />
-        <JuntoSync />
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/parear" element={<ParearPage />} />
-            <Route
-              path="/watch/:kind/:id"
-              element={
-                <RequireAuth>
-                  <WatchPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/mosaico"
-              element={
-                <RequireAuth>
-                  <MosaicPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              element={
-                <RequireAuth>
-                  <Layout />
-                </RequireAuth>
-              }
-            >
-              <Route path="/" element={<HomePage />} />
-              <Route path="/live" element={<LivePage />} />
-              <Route path="/guide" element={<EpgGuidePage />} />
-              <Route path="/movies" element={<MoviesPage />} />
-              <Route path="/movies/:id" element={<MovieDetailPage />} />
-              <Route path="/series" element={<SeriesPage />} />
-              <Route path="/series/:id" element={<SeriesDetailPage />} />
-              <Route path="/search" element={<SearchPage />} />
-              <Route path="/times" element={<TeamsPage />} />
-              <Route path="/profiles" element={<ProfilesPage />} />
-              <Route path="/downloads" element={<DownloadsPage />} />
-              <Route path="/diagnostico" element={<DiagnosticPage />} />
-              <Route path="/suporte" element={<SupportPage />} />
-              <Route path="/retrospectiva" element={<RetrospectivePage />} />
-              <Route path="/junto" element={<JuntoPage />} />
-              <Route path="/categorias" element={<CategoriesPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
+      <AppLockGate>
+        <BrowserRouter>
+          <AutoLogout />
+          <LibrarySync />
+          <ContinuarTv />
+          <OpenLastChannel />
+          <JuntoSync />
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/parear" element={<ParearPage />} />
+              <Route
+                path="/watch/:kind/:id"
+                element={
+                  <RequireAuth>
+                    <WatchPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/mosaico"
+                element={
+                  <RequireAuth>
+                    <MosaicPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                element={
+                  <RequireAuth>
+                    <Layout />
+                  </RequireAuth>
+                }
+              >
+                <Route path="/" element={<HomePage />} />
+                <Route path="/live" element={<LivePage />} />
+                <Route path="/guide" element={<EpgGuidePage />} />
+                <Route path="/movies" element={<MoviesPage />} />
+                <Route path="/movies/:id" element={<MovieDetailPage />} />
+                <Route path="/series" element={<SeriesPage />} />
+                <Route path="/series/:id" element={<SeriesDetailPage />} />
+                <Route path="/search" element={<SearchPage />} />
+                <Route path="/times" element={<TeamsPage />} />
+                <Route path="/profiles" element={<ProfilesPage />} />
+                <Route path="/downloads" element={<DownloadsPage />} />
+                <Route path="/diagnostico" element={<DiagnosticPage />} />
+                <Route path="/suporte" element={<SupportPage />} />
+                <Route path="/retrospectiva" element={<RetrospectivePage />} />
+                <Route path="/junto" element={<JuntoPage />} />
+                <Route path="/categorias" element={<CategoriesPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AppLockGate>
     </GroupCodeGate>
   );
 }

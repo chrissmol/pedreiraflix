@@ -10,6 +10,7 @@ test('app-wide PIN locks the whole app after reload and unlocks with the right c
   await page.getByPlaceholder('0000').fill('1234')
   await page.getByRole('button', { name: 'Definir' }).click()
   await expect(page.getByText('PIN do app ativo')).toBeVisible()
+  await expect(page.getByLabel('PIN do app')).toHaveCount(0) // quem acabou de definir nao e trancado na hora
 
   await page.reload()
   await expect(page.getByLabel('PIN do app')).toBeVisible()

@@ -174,6 +174,8 @@ function ChannelPicker({ channel, onClose }: { channel: string; onClose: () => v
     <div role="status" className="mt-2 w-full rounded-xl border border-outline-soft bg-surface-high p-3 text-body-sm">
       {waiting && hits.length === 0 ? (
         <p className="text-on-surface-variant">Procurando {channel} nos seus canais…</p>
+      ) : hits.length === 0 && live.error ? (
+        <p className="text-white">Não deu para ver os seus canais agora. {live.error}</p>
       ) : hits.length === 0 ? (
         <>
           <p className="text-white">Seu provedor não tem o canal {channel}.</p>

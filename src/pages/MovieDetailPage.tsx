@@ -5,13 +5,13 @@ import BlockedByProfile from '../components/BlockedByProfile'
 import CastList from '../components/CastList'
 import DetailHero from '../components/DetailHero'
 import DownloadButton from '../components/DownloadButton'
-import { Check, Eye, FileArrowDown, Play, Plus } from '../components/icons'
+import { Check, Eye, FileArrowDown, Play, Plus, RefreshCw } from '../components/icons'
 import { cached } from '../lib/cache'
 import { useXtream } from '../hooks/useXtream'
 import { useHideAdult } from '../hooks/useHideAdult'
 import { isCategoryBlocked } from '../lib/parentalControl'
 import { blockedForKids, getAiSynopsis, getTmdbInfo, type TmdbInfo } from '../lib/tmdb'
-import { formatRuntime } from '../components/videoPlayerUtils'
+import { formatRemaining, formatRuntime } from '../components/videoPlayerUtils'
 import { useLibraryStore } from '../store/library'
 import { useActiveProfile, useActiveProfileId } from '../store/profiles'
 import type { MovieDetails } from '../types'
@@ -39,6 +39,8 @@ export default function MovieDetailPage() {
   const isFavorite = useLibraryStore((s) => s.isFavorite(profileId, 'movie', Number(id)))
   const watched = useLibraryStore((s) => Boolean(s.watched[`${profileId}:movie-${id}`]))
   const setWatched = useLibraryStore((s) => s.setWatched)
+  const progress = useLibraryStore((s) => s.progress[`${profileId}:movie-${id}`])
+  const removeProgress = useLibraryStore((s) => s.removeProgress)
 
   useEffect(() => {
     if (!client || !id) return
@@ -104,6 +106,11 @@ export default function MovieDetailPage() {
   // than a length — every streaming service shows "1h 32min" here instead.
   const chips = [year, formatRuntime(movie.duration)].filter(Boolean) as string[]
 
+  const play = () =>
+    navigate(
+      `/watch/movie/${movie.streamId}?ext=${movie.containerExtension}&name=${encodeURIComponent(movie.name)}&image=${encodeURIComponent(movie.streamIcon || '')}`,
+    )
+
   return (
     <div className="min-h-full pb-16">
       <DetailHero
@@ -124,18 +131,28 @@ export default function MovieDetailPage() {
         cast={<CastList people={tmdb?.cast} fallback={movie.cast} />}
         actions={
           <>
-            <button
-              onClick={() =>
-                navigate(
-                  `/watch/movie/${movie.streamId}?ext=${movie.containerExtension}&name=${encodeURIComponent(
-                    movie.name,
-                  )}&image=${encodeURIComponent(movie.streamIcon || '')}`,
-                )
-              }
-              className="btn-primary flex-1 sm:flex-none"
-            >
-              <Play className="h-5 w-5" /> Assistir
+            <button onClick={play} className="btn-primary flex-1 sm:flex-none">
+              <Play className="h-5 w-5" />
+              {progress ? (
+                <span className="whitespace-nowrap text-left leading-tight">
+                  Continuar
+                  <span className="block text-body-sm font-normal text-white/80">{formatRemaining(progress.positionSeconds, progress.durationSeconds)}</span>
+                </span>
+              ) : (
+                'Assistir'
+              )}
             </button>
+            {progress && (
+              <button
+                onClick={() => {
+                  removeProgress(profileId, `movie-${movie.streamId}`)
+                  play()
+                }}
+                className="btn-secondary"
+              >
+                <RefreshCw className="h-5 w-5" /> Do início
+              </button>
+            )}
             <button
               onClick={() =>
                 toggleFavorite(profileId, { kind: 'movie', id: movie.streamId, name: movie.name, image: movie.streamIcon })

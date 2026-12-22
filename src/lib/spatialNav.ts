@@ -165,7 +165,7 @@ export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: 
 let cancelEnter = () => {}
 export function tvEnter(selector?: string) {
   cancelEnter()
-  const main = document.getElementById('main-content')
+  const main = document.querySelector('main') // tambem o do login, que fica fora do Layout
   if (!main) return
   const deadline = Date.now() + 8000
   let timer = 0
@@ -291,6 +291,20 @@ function installFlexGap() {
   run(document.body)
 }
 
+const ARROWS: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+
+function onArrow(e: KeyboardEvent) {
+  const dir = ARROWS[e.key]
+  if (!dir || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+  // Player e mosaico tem as proprias setas (useVideoPlayerKeys, MosaicPage).
+  if (!document.getElementById('main-content') && (document.querySelector('video') || location.pathname === '/mosaico')) return
+  // Digitando num campo (busca, suporte), esquerda/direita movem o cursor do texto. Campo ainda travado (so passou
+  // por ele, sem OK) deixa a seta ir para o lado: e assim que se chega no X e no microfone da busca.
+  const field = document.activeElement
+  const typing = (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && !('tvLock' in field.dataset) && (dir === 'left' || dir === 'right')
+  if (!typing && moveFocusTv(dir)) e.preventDefault()
+}
+
 /** OK que tira o proprio botao da tela (Fechar dos Ajustes do perfil, Excluir, Remover PIN): o foco sumia e a seta seguinte
  * caia no primeiro item da pagina. Vai para o item mais perto, dentro do bloco que sobrou. */
 function keepFocus() {
@@ -324,6 +338,9 @@ export function installTvGuards() {
     },
     true,
   )
+  // As setas andam em toda tela, tambem fora do Layout (login, PIN do app, avisos de erro no lugar do player). Entra no
+  // fim da fila a cada tecla: a tela que trata a seta (grade, barra de tempo, player) marca preventDefault antes.
+  window.addEventListener('keydown', (e) => ARROWS[e.key] && window.addEventListener('keydown', onArrow, { once: true }), true)
   // OK num item marcado com data-tv-enter (categoria, filtro): o foco vai para o primeiro resultado.
   document.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target.closest('[data-tv-enter]') : null
