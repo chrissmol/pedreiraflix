@@ -143,11 +143,14 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const MAX_REDIRECTS = 5
 // Respostas que vieram depois de seguir um redirecionamento (ver stream()).
 const followed = new WeakSet()
-const viaRelay = new WeakMap() // resposta vinda do relay -> texto de diagnostico (header x-diag)
+const viaRelay = new WeakMap() // resposta vinda do relay -> { diag: texto do header x-diag, url: endereco no provedor (up.url seria o do relay) }
 
 // RELAY_URL (opcional): o provedor barra o IP de saida da Cloudflare (403); nesse caso o pedido e repetido por um relay
 // fora dela (relay/relay.js). Sem a variavel, tudo continua direto como antes.
 let relayUrl = ''
+// Os mesmos dominios que relay/relay.js aceita (tests/worker/relay.test.mjs confere). O 403 de outro host (capa que o ibb.co
+// recusa, painel de outro provedor) nao passa pelo relay: ele recusaria sempre, e o host ficava 10 min sem carregar nada.
+const RELAY_HOSTS = /^(drextcdn|drexadn|quarvixel|trastcdn)\.online$/i
 const RELAY_TENTATIVAS = 5
 // Host que ja deu 403 direto: por 10 min vai direto pelo relay (poupa 1 pedido por chamada ao provedor). Vale por isolate.
 const diretoBarrado = new Map()
@@ -158,10 +161,11 @@ async function fetchFollowing(target, init) {
     if (!isAllowed(url)) return new Response('host not allowed', { status: 403 })
     const reach = new URL(url)
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
-    const pulaDireto = relayUrl && (diretoBarrado.get(url.hostname) ?? 0) > Date.now()
+    const temRelay = relayUrl && url.protocol === 'http:' && RELAY_HOSTS.test(url.hostname)
+    const pulaDireto = temRelay && (diretoBarrado.get(url.hostname) ?? 0) > Date.now()
     let res = pulaDireto ? new Response(null, { status: 403 }) : await fetch(reach, { ...init, redirect: 'manual' })
     // 403 direto + relay configurado: o provedor barra o IP da Cloudflare, tenta de novo pelo relay (so quem e barrado paga o desvio).
-    if (res.status === 403 && relayUrl) {
+    if (res.status === 403 && temRelay) {
       res.body?.cancel()
       if (!pulaDireto) diretoBarrado.set(url.hostname, Date.now() + 600_000)
       // O relay sai de IP de datacenter da Vercel; o "Mozilla/5.0" pelado e o que o provedor mais barra, o do navegador do Chris passou.
@@ -180,7 +184,7 @@ async function fetchFollowing(target, init) {
         corpo = (await res.clone().text().catch(() => '')).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '').slice(0, 60)
         if (tentativas < RELAY_TENTATIVAS) res.body?.cancel()
       } while (tentativas < RELAY_TENTATIVAS)
-      viaRelay.set(res, `direto=403;relay=${res.status};tentativas=${tentativas}${corpo ? `;corpo=${corpo}` : ''}`)
+      viaRelay.set(res, { url: url.toString(), diag: `direto=403;relay=${res.status};tentativas=${tentativas}${corpo ? `;corpo=${corpo}` : ''}` })
     }
     const loc = res.headers.get('location')
     if (res.status < 300 || res.status > 399 || !loc || hop === MAX_REDIRECTS) {
@@ -247,23 +251,27 @@ async function xtream(request, url, ctx) {
   if (!isAllowed(target)) return new Response('host not allowed', { status: 403 })
   if (q.get('ua') === 'semcreds') { q.delete('username'); q.delete('password') } // diagnostico: o 403 vem antes de checar a conta?
   for (const [k, v] of q) if (k !== 'base' && k !== 'path') target.searchParams.set(k, v)
+  let guardada = null
   try {
     const diagUa = DIAG_UAS[q.get('ua')]
     target.searchParams.delete('ua')
     const lista = listaCache(q, target)
-    const guardada = lista && (await lista.get())
+    guardada = lista && (await lista.get())
     if (guardada?.fresca) return guardada.resposta('hit')
     const up = await fetchFollowing(target, { headers: q.get('ua') === 'navegador' ? DIAG_NAVEGADOR : diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
     const headers = { 'content-type': up.headers.get('content-type') || 'application/json' }
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')
     if (retryAfter) headers['retry-after'] = retryAfter
-    if (viaRelay.has(up)) { headers['x-via'] = 'relay'; headers['x-diag'] = viaRelay.get(up) } // diagnostico: o que o desvio pelo relay devolveu
+    if (viaRelay.has(up)) { headers['x-via'] = 'relay'; headers['x-diag'] = viaRelay.get(up).diag } // diagnostico: o que o desvio pelo relay devolveu
     // Recusa/queda do provedor com copia antiga guardada: serve a copia (o catalogo quase nao muda em 24 h).
     if (!up.ok && guardada) { up.body?.cancel(); return guardada.resposta('stale') }
     if (up.ok && lista) {
       const texto = await up.text()
-      if (/^\s*[[{]/.test(texto)) {
+      // Pagina de bloqueio ou "auth: 0" com status 200 tambem e recusa: nao entra no cache por cima da copia boa.
+      const boa = /^\s*[[{]/.test(texto) && !/^\s*\{\s*"user_info"/.test(texto)
+      if (!boa && guardada) return guardada.resposta('stale')
+      if (boa) {
         const gravar = lista.put(texto, headers['content-type'])
         if (ctx?.waitUntil) ctx.waitUntil(gravar)
         else await gravar
@@ -272,6 +280,8 @@ async function xtream(request, url, ctx) {
     }
     return new Response(up.body, { status: up.status, headers })
   } catch {
+    // Provedor sem resposta (20 s) ou conexao caida: a copia tambem vale aqui.
+    if (guardada) return guardada.resposta('stale')
     return Response.json({ error: 'upstream fetch failed' }, { status: 502 })
   }
 }
@@ -366,14 +376,17 @@ async function stream(request, url, env) {
     return new Response(timedOut ? 'upstream timed out' : 'upstream fetch failed', { status: timedOut ? 504 : 502, headers: { 'x-upstream-status': timedOut ? 'timeout' : 'fetch-failed' } })
   }
 
+  // Endereco final no provedor (depois dos redirecionamentos); pelo relay, up.url e o do proprio relay.
+  const finalUrl = viaRelay.get(up)?.url ?? up.url
+
   // Lista de canal ao vivo que o provedor redireciona (URL com token novo a cada pedido): o hls.js recarrega a lista
   // a cada ~2 s pelo endereco que pediu, e se o redirecionamento fica escondido aqui cada recarga abre uma sessao
   // nova (uma tela) no provedor. Devolvendo o redirecionamento ao navegador, ele passa a recarregar a URL final.
   if (
-    followed.has(up) && up.ok && url.searchParams.get('raw') !== '1' && up.url && isAllowed(new URL(up.url)) &&
+    followed.has(up) && up.ok && url.searchParams.get('raw') !== '1' && finalUrl && isAllowed(new URL(finalUrl)) &&
     (target.pathname.endsWith('.m3u8') || (up.headers.get('content-type') || '').includes('mpegurl'))
   ) {
-    return new Response(null, { status: 302, headers: { location: proxiedRef(up.url, session, sid), 'cache-control': 'no-store' } })
+    return new Response(null, { status: 302, headers: { location: proxiedRef(finalUrl, session, sid), 'cache-control': 'no-store' } })
   }
 
   const headers = new Headers()
@@ -396,7 +409,7 @@ async function stream(request, url, env) {
   if (url.searchParams.get('raw') !== '1' && ((headers.get('content-type') || '').includes('mpegurl') || target.pathname.endsWith('.m3u8'))) {
     // Resolve against the final URL (after redirects) when that host is public too, otherwise keep the
     // original host (which re-redirects). Also rewrite URI="..." attributes (alt audio, subtitles, keys).
-    const base = up.url && isAllowed(new URL(up.url)) ? up.url : target.toString()
+    const base = finalUrl && isAllowed(new URL(finalUrl)) ? finalUrl : target.toString()
     const proxied = (ref) => proxiedRef(new URL(ref, base).toString(), session, sid)
     const text = (await up.text())
       .split('\n')
