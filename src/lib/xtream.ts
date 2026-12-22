@@ -48,6 +48,12 @@ export function proxyImage(url: string | null | undefined): string | null {
   return `/api/stream?url=${encodeURIComponent(url)}`
 }
 
+/** Capa do TMDB no tamanho do cartao: o provedor manda 600x900 ou o arquivo original (178 KB e 1 MB numa capa medida; w342: 66 KB)
+ * e a TV fraca decodificava dezenas delas por tela. Outros enderecos e tamanhos que ja sao pequenos ficam como vieram. */
+export function posterSize(image: string, size: 'w342' | 'w500'): string {
+  return image.replace(/(image\.tmdb\.org%2Ft%2Fp%2F)(?:original|w500|w600_and_h900_\w+|w780|w1280)(?=%2F)/i, `$1${size}`)
+}
+
 // Alguns provedores usam como "logo" do canal uma etiqueta de qualidade (".../SD.png", "FHD.png", "H265.png") hospedada
 // no ibb.co, que recusa o nosso proxy (520/404). Eram dezenas de pedidos falhando a cada tela de canais, na mesma cota
 // do proxy que leva os segmentos do video. Sem logo, o card mostra as iniciais do canal.

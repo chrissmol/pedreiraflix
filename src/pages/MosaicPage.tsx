@@ -239,6 +239,7 @@ function MosaicTile({ channel, src, hasAudio, autoFocus, onSelect, onPick, onFul
             startLevel: 0,
             maxBufferLength: 12,
             maxMaxBufferLength: 24,
+            backBufferLength: 10, // so ao vivo, ate 4 quadros: o que ja passou nao volta (padrao do hls.js: guarda tudo)
             manifestLoadingMaxRetry: 6,
             levelLoadingMaxRetry: 6,
             fragLoadingMaxRetry: 6,
