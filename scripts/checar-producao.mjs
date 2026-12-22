@@ -1,7 +1,10 @@
 // Confere o site publicado sem login e sem segredo: pagina, headers de seguranca, PWA, cache dos assets, protecao
 // do proxy e se os secrets STREAM_KEY e TMDB_TOKEN existem (pelo comportamento, nunca pelo valor).
-// Uso: `node scripts/checar-producao.mjs [url]` (padrao: o site de producao). Sai com erro se algo falhar.
-const BASE = (process.argv[2] || 'https://pedreiraflix.chrisouzamol.workers.dev').replace(/\/$/, '')
+// Uso: `node scripts/checar-producao.mjs [url] [--provedor]` (padrao: o site de producao). Sai com erro se algo falhar.
+// --provedor confere tambem o relay e os servidores do provedor (vigia.yml); o deploy nao usa: provedor fora do ar nao e
+// culpa do que foi publicado.
+const args = process.argv.slice(2)
+const BASE = (args.find((a) => !a.startsWith('--')) || 'https://pedreiraflix.chrisouzamol.workers.dev').replace(/\/$/, '')
 const resultados = []
 
 async function checar(nome, fn) {
@@ -86,6 +89,24 @@ await checar('secret TMDB_TOKEN configurado', async () => {
   exige(r.status < 500, `status ${r.status}${why ? ` (${why})` : ''}`)
   return why ? `sem dados: ${why}` : `status ${r.status}`
 })
+
+// Pelo relay, que e por onde o site chega ao provedor quando ele barra a Cloudflare. Sem usuario nem senha: 401 e a resposta
+// normal de quem esta no ar. Ele barra so alguns IPs da Vercel, entao repete como o Worker faz (RELAY_TENTATIVAS).
+if (args.includes('--provedor')) {
+  for (const host of ['drextcdn.online', 'drexadn.online', 'quarvixel.online']) {
+    await checar(`provedor ${host} responde pelo relay`, async () => {
+      const url = 'https://pedreiraflix.vercel.app/api/relay?u=' + encodeURIComponent(`http://${host}/player_api.php`)
+      const vistos = []
+      for (let i = 0; i < 5; i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, 1000 * i))
+        const status = await fetch(url, { signal: AbortSignal.timeout(25_000) }).then((r) => r.status, (e) => e.name)
+        vistos.push(status)
+        if (status === 401 || status === 200) return `status ${vistos.join(', ')}`
+      }
+      throw new Error(`status ${vistos.join(', ')} (403 = barrou o relay; 5xx ou TimeoutError = fora do ar)`)
+    })
+  }
+}
 
 for (const r of resultados) console.log(`${r.ok ? 'OK    ' : 'FALHOU'} ${r.nome}${r.obs ? ` - ${r.obs}` : ''}`)
 const falhas = resultados.filter((r) => !r.ok).length
