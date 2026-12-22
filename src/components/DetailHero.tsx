@@ -53,7 +53,7 @@ export default function DetailHero({ title: rawTitle, backdrop, imdbRating, tmdb
   const longPlot = (plot?.length ?? 0) > 280
   return (
     <section className="relative overflow-hidden">
-      {backdrop && <img src={backdrop} alt="" className="absolute inset-0 h-full max-h-[720px] w-full object-cover opacity-60" />}
+      {backdrop && <img src={backdrop} alt="" className="detail-backdrop absolute inset-0 h-full max-h-[720px] w-full object-cover opacity-60" />}
       <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/80 to-surface/30" />
       <div className="absolute inset-0 bg-gradient-to-r from-surface/95 via-surface/60 to-transparent" />
 

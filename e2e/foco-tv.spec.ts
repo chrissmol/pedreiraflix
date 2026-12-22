@@ -28,7 +28,7 @@ test('clique de mouse nao deixa anel de foco para tras', async ({ page }) => {
   // Medido: o Chromium reporta `outline-width: 3px` mesmo com `outline-style: none`, ou seja, mesmo sem
   // desenhar anel nenhum. Era por isso que este teste oscilava — ele olhava a largura. O que diz se o
   // anel aparece e o ESTILO.
-  const filtro = page.getByRole('button', { name: 'Com catch-up' })
+  const filtro = page.getByRole('button', { name: 'Dá para rever' })
   await filtro.hover()
   await page.mouse.down()
   await page.mouse.up()

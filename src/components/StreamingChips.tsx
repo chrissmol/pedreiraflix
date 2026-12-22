@@ -10,7 +10,7 @@ export default function StreamingChips({ groups, active, onPick }: {
   const present = STREAMINGS.filter((s) => groups.some((g) => g.category.categoryId === `s:${s.key}`))
   if (present.length === 0) return null
   return (
-    <nav aria-label="Streaming" className="mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:px-10">
+    <nav aria-label="Streaming" className="mb-6 flex gap-2 overflow-x-auto px-4 py-1 sm:px-10">
       {present.map((s) => {
         const id = `s:${s.key}`
         const on = active === id

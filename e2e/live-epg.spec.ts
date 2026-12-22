@@ -34,7 +34,7 @@ test('on a phone the catch-up filter sits behind "Filtrar"', async ({ page }) =>
   await login(page)
   await page.goto('/live')
 
-  const catchUp = page.getByRole('button', { name: 'Com catch-up' })
+  const catchUp = page.getByRole('button', { name: 'Dá para rever' })
   await expect(catchUp).toBeHidden()
   await page.getByRole('button', { name: 'Filtrar' }).click()
   await expect(catchUp).toBeVisible()

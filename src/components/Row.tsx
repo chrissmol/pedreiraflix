@@ -57,8 +57,8 @@ export default function Row({ title, children, loading, seeAllHref }: RowProps) 
   }
 
   return (
-    <section className="mb-12">
-      <h2 className="font-display mb-3 flex items-center gap-2 px-4 text-headline-sm text-white sm:px-10 sm:text-headline-md">
+    <section className="mb-8 sm:mb-10">
+      <h2 className="font-display flex items-center gap-2 px-4 text-headline-sm text-white sm:px-10 sm:text-headline-md">
         <span className="h-4 w-1 rounded-full bg-gradient-to-b from-brand-400 to-brand-600 shadow-none" />
         {title || <span className="skeleton h-5 w-40 rounded" />}
         {seeAllHref && !isTv && (
@@ -85,13 +85,13 @@ export default function Row({ title, children, loading, seeAllHref }: RowProps) 
           data-row
           onKeyDown={onKeyDown}
           onScroll={updateEdges}
-          className="no-scrollbar stagger-fade flex gap-4 overflow-x-auto overscroll-x-contain scroll-smooth px-4 pb-4 pt-6 sm:px-10"
+          className="no-scrollbar stagger-fade flex gap-4 overflow-x-auto overscroll-x-contain scroll-smooth px-4 pb-4 pt-3 sm:px-10 sm:pt-5"
         >
           {loading
             ? Array.from({ length: 8 }).map((_, i) => (
                 <div
                   key={i}
-                  className="skeleton aspect-2/3 w-32 shrink-0 rounded-xl border border-white/5 bg-surface-container sm:w-40 md:w-44"
+                  className={`skeleton aspect-2/3 shrink-0 rounded-xl border border-white/5 bg-surface-container ${isTv ? 'w-28' : 'w-32 sm:w-40 md:w-44'}`} // mesmo tamanho do PosterCard
                 />
               ))
             : children}

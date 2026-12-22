@@ -174,7 +174,7 @@ export default function LivePage() {
           : 'Todos os canais'
 
   return (
-    <div className="min-h-full px-4 pb-6 pt-[calc(5rem+env(safe-area-inset-top))] sm:px-10 sm:pt-24">
+    <div className="min-h-full px-4 pb-6 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10">
       {/* TV: titulo em cima e as ferramentas numa linha so (lado a lado nao cabiam: o titulo e os botoes quebravam em duas linhas). */}
       <div className={`mb-5 flex flex-col gap-3 ${isTv ? '' : 'sm:flex-row sm:items-center'}`}>
         <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Canais ao vivo</h1>
@@ -197,7 +197,7 @@ export default function LivePage() {
           </button>
           <FilterBar active={onlyArchive ? 1 : 0}>
             <button onClick={() => setOnlyArchive((v) => !v)} aria-pressed={onlyArchive} className={`btn-secondary h-11 ${onlyArchive ? 'player-btn-active' : ''}`}>
-              Com catch-up
+              Dá para rever
             </button>
           </FilterBar>
           <button onClick={() => navigate(`/mosaico?n=2&c=${(recentIds ?? []).slice(0, 2).join(',')}`)} className="btn-secondary h-11">

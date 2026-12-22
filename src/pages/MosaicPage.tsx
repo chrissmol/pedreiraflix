@@ -155,7 +155,7 @@ export default function MosaicPage() {
                 data-no-scale
                 autoFocus={isTv && i === 0 && filled === 0}
                 onClick={() => setParams({ n: String(count), c: ids.join(','), pick: String(i) })}
-                className="brand-focus flex items-center justify-center rounded-lg border border-dashed border-outline-soft text-label-md text-on-surface-variant hover:text-white"
+                className="brand-focus flex items-center justify-center rounded-lg border border-dashed border-outline-strong text-label-md text-on-surface-variant hover:text-white"
               >
                 {loading && ids[i] ? 'Carregando…' : '+ Escolher canal'}
               </button>

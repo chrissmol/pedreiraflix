@@ -226,6 +226,7 @@ export default function HomePage() {
           </Row>
         )}
 
+        {movies.loading && movies.groups.length === 0 && <Row title="" loading />}
         <CatalogProgress groups={[...movies.groups, ...series.groups]} label="Carregando catálogo" />
         {/* Provedor fora do ar derruba filmes e series juntos: um cartao so, que tenta os dois. */}
         {movies.error && (
