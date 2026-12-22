@@ -108,3 +108,52 @@ test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desi
   assert.equal(relayCalls, 5)
   assert.match(ruim.headers.get('x-diag'), /tentativas=5;corpo=403 Forbidden/)
 })
+
+test('worker: lista de dominios do relay e a mesma do relay.js', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const re = /HOSTS = (\/.+\/i)/
+  const [w, r] = await Promise.all(['worker/index.js', 'relay/relay.js'].map((f) => readFile(new URL(`../../${f}`, import.meta.url), 'utf8')))
+  assert.equal(w.match(re)[1], r.match(re)[1])
+})
+
+test('worker: 403 de host que o relay nao atende (capa) nao usa o relay nem derruba as outras capas', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  const calls = []
+  globalThis.fetch = async (url) => {
+    calls.push(String(url))
+    return String(url).endsWith('ruim.png') ? new Response('nao', { status: 403 }) : new Response('img', { headers: { 'content-type': 'image/png' } })
+  }
+  const capa = (n) => worker.fetch(new Request(`http://app/api/stream?url=${encodeURIComponent(`https://i.ibb.co/${n}.png`)}`), { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' })
+  assert.equal((await capa('ruim')).status, 403)
+  assert.equal((await capa('boa')).status, 200)
+  assert.deepEqual(calls, ['https://i.ibb.co/ruim.png', 'https://i.ibb.co/boa.png'])
+})
+
+test('worker: lista de canal que veio pelo relay aponta para o provedor, nao para o relay', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  globalThis.fetch = async (url) => {
+    const res = String(url).startsWith('https://r.')
+      ? new Response('#EXTM3U\n#EXTINF:2,\n/hls/tok/1.ts\n', { headers: { 'content-type': 'application/vnd.apple.mpegurl' } })
+      : new Response('403', { status: 403 })
+    Object.defineProperty(res, 'url', { value: String(url) }) // como o fetch de verdade
+    return res
+  }
+  const res = await worker.fetch(new Request(`http://app/api/stream?url=${encodeURIComponent('http://drextcdn.online/live/u/p/1.m3u8')}`), { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' })
+  assert.match(await res.text(), new RegExp(encodeURIComponent('http://drextcdn.online/hls/tok/1.ts').replace(/[.]/g, '\\.')))
+})
+
+test('relay: o prazo de 20 s vale so ate a resposta comecar, nao corta o video', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let signal
+  globalThis.fetch = async (_url, init) => {
+    signal = init.signal
+    return new Response('video')
+  }
+  assert.equal((await ask('http://drexadn.online/movie/u/p/1.mp4')).status, 200)
+  t.mock.timers.tick(60_000)
+  assert.equal(signal.aborted, false)
+  globalThis.fetch = (_url, init) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason)))
+  const preso = ask('http://drexadn.online/movie/u/p/1.mp4')
+  t.mock.timers.tick(20_000)
+  assert.equal((await preso).status, 502)
+})

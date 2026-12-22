@@ -33,3 +33,26 @@ test('listas: cache fresco evita o provedor; 403 serve a copia; contas diferente
   assert.equal((await worker.fetch(pedido('p', '77'), {})).status, 403) // sem copia: erro de verdade
   for (const k of store.keys()) assert.ok(!k.includes('segredo') && !/[?&]password=/.test(k))
 })
+
+test('listas: provedor sem resposta, pagina de bloqueio e auth 0 tambem servem a copia, sem estraga-la', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  store.clear()
+  const pedido = () =>
+    worker.fetch(
+      new Request('http://app/api/xtream?base=http://painel.example&path=player_api.php&action=get_series', { headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p' } }),
+      {},
+    )
+  globalThis.fetch = async () => Response.json([{ id: 7 }])
+  await pedido()
+  for (const [k, v] of store) store.set(k, new Response(await v.clone().text(), { headers: { 'x-guardado-em': '1' } }))
+  for (const ruim of [
+    async () => { throw new DOMException('tempo', 'TimeoutError') },
+    async () => new Response('<html>bloqueio</html>', { headers: { 'content-type': 'text/html' } }),
+    async () => Response.json({ user_info: { auth: 0 } }),
+  ]) {
+    globalThis.fetch = ruim
+    const res = await pedido()
+    assert.equal(res.headers.get('x-cache'), 'stale')
+    assert.deepEqual(await res.json(), [{ id: 7 }])
+  }
+})

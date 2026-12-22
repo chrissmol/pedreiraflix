@@ -16,13 +16,18 @@ async function handler(request) {
   const headers = { 'user-agent': request.headers.get('user-agent') || 'Mozilla/5.0' }
   const range = request.headers.get('range')
   if (range) headers.range = range
+  // O prazo vale so ate o provedor comecar a responder: AbortSignal.timeout cortava o video no meio aos 20 s.
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 20_000)
   try {
-    const up = await fetch(target, { headers, redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    const up = await fetch(target, { headers, redirect: 'manual', signal: ctrl.signal })
     const out = new Headers()
     for (const k of PASS) if (up.headers.has(k)) out.set(k, up.headers.get(k))
     return new Response(up.body, { status: up.status, headers: out })
   } catch {
     return new Response('upstream fetch failed', { status: 502 })
+  } finally {
+    clearTimeout(timer)
   }
 }
 
