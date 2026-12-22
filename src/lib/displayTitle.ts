@@ -27,6 +27,20 @@ function fixCase(t: string): string {
  * Tira marcas entre colchetes, enfeites/emojis, barras e hifens soltos nas pontas, repete o ano uma vez so e arruma CAIXA ALTA
  * (sai com `keepCase`, para canais, onde ESPN/SPORTV/FHD sao assim mesmo). O nome cru continua sendo usado para busca e TMDB. */
 export function displayTitle(name: string, keepCase = false): string {
+  if (keepCase) return clean(name, true)
+  let t = titles.get(name)
+  if (t === undefined) {
+    t = clean(name, false)
+    if (titles.size >= MAX_TITLES) titles.clear()
+    titles.set(name, t === name ? name : t)
+  }
+  return t
+}
+// O mesmo nome e limpo para juntar versoes, achar "Em alta", buscar e desenhar o cartao, sobre o catalogo inteiro.
+const titles = new Map<string, string>()
+const MAX_TITLES = 80_000
+
+function clean(name: string, keepCase: boolean): string {
   const t = name
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(DECOR, ' ')
