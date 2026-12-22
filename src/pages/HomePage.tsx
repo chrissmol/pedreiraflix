@@ -227,7 +227,17 @@ export default function HomePage() {
         )}
 
         <CatalogProgress groups={[...movies.groups, ...series.groups]} label="Carregando catálogo" />
-        {movies.error && <ErrorCard message={movies.error} onRetry={movies.retry} className="mb-8" />}
+        {/* Provedor fora do ar derruba filmes e series juntos: um cartao so, que tenta os dois. */}
+        {movies.error && (
+          <ErrorCard
+            message={movies.error}
+            onRetry={() => {
+              movies.retry()
+              if (series.error) series.retry()
+            }}
+            className="mb-8"
+          />
+        )}
         {visibleMovieGroups.map(({ category, items, loading }) => (
           <CategoryRow
             key={category.categoryId}
@@ -240,7 +250,7 @@ export default function HomePage() {
           />
         ))}
 
-        {series.error && <ErrorCard message={series.error} onRetry={series.retry} className="mb-8" />}
+        {series.error && !movies.error && <ErrorCard message={series.error} onRetry={series.retry} className="mb-8" />}
         {visibleSeriesGroups.map(({ category, items, loading }) => (
           <CategoryRow
             key={category.categoryId}

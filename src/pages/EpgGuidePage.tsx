@@ -7,6 +7,7 @@ import { cached } from '../lib/cache'
 import { useXtream } from '../hooks/useXtream'
 import { formatEpgTime } from '../hooks/useShortEpg'
 import type { EpgProgram, LiveChannel } from '../types'
+import ErrorCard from '../components/ErrorCard'
 import PageLoading from '../components/PageLoading'
 
 // Grid window: a couple hours of history (for catch-up) through several hours ahead.
@@ -30,7 +31,7 @@ export default function EpgGuidePage() {
   const client = useXtream()
   const [params] = useSearchParams()
   const categoryId = params.get('category')
-  const { groups, loading } = useLiveCatalog()
+  const { groups, loading, error, retry } = useLiveCatalog()
   const [now, setNow] = useState(Date.now())
 
   const channels = useMemo(() => {
@@ -106,7 +107,9 @@ export default function EpgGuidePage() {
         <h1 className="font-display text-headline-md text-white">Guia de programação</h1>
       </div>
 
-      {loading && channels.length === 0 ? (
+      {error && channels.length === 0 ? (
+        <ErrorCard message={error} onRetry={retry} />
+      ) : channels.length === 0 && (loading || groups.some((g) => g.loading)) ? (
         <PageLoading label="Carregando canais" className="py-8" />
       ) : channels.length === 0 ? (
         <p className="px-4 py-8 text-center text-on-surface-variant sm:px-10">Nenhum canal nesta categoria.</p>

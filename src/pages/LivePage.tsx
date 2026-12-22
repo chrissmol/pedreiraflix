@@ -120,6 +120,8 @@ export default function LivePage() {
   }, [visibleCategories, activeCategory, activeChampionship, channelsByChampionship, selection, showingRecent, recentChannels, filter, onlyArchive])
 
   const channels = allChannels.slice(0, visibleCount)
+  // Categorias ja na mao mas os canais delas ainda vindo: e carregamento, nao "nenhum canal".
+  const waiting = allChannels.length === 0 && !filter.trim() && (loading || groups.some((g) => g.loading))
 
   // Digitar o numero do canal (controle da TV ou teclado) abre o canal direto, de qualquer categoria.
   const lineup = useMemo(() => visibleCategories.flatMap((g) => g.items), [visibleCategories])
@@ -270,7 +272,7 @@ export default function LivePage() {
             />
           </div>
           <button data-tv-enter="[data-testid^='live-card'] [data-spatial]" onClick={() => setSelection('all')} aria-pressed={selection === 'all' || (selection === 'recent' && !showingRecent)} className={sideItem(selection === 'all' || (selection === 'recent' && !showingRecent))}>
-            Todos os canais <span className="text-label-badge text-on-surface-muted">{totalChannels}</span>
+            Todos os canais {totalChannels > 0 && <span className="text-label-badge text-on-surface-muted">{totalChannels}</span>}
           </button>
           {recentChannels.length > 0 && (
             <button data-tv-enter="[data-testid^='live-card'] [data-spatial]" onClick={() => setSelection('recent')} aria-pressed={showingRecent} className={sideItem(showingRecent)}>
@@ -378,7 +380,7 @@ export default function LivePage() {
       {/* A list, not a grid of logo tiles: a live channel's useful information is what's on right now,
           which needs a line of text and a progress bar — the shape every TV app uses for a lineup. */}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(19rem,100%),1fr))] gap-3">
-        {loading && groups.length === 0
+        {waiting
           ? Array.from({ length: 12 }).map((_, i) => <div key={i} className="skeleton h-[88px] rounded-2xl bg-surface-container" />)
           : channels.map((ch) => (
               <LiveChannelCard
@@ -390,7 +392,7 @@ export default function LivePage() {
             ))}
       </div>
 
-      {!loading && allChannels.length === 0 && <p className="mt-8 text-center text-on-surface-variant">Nenhum canal encontrado.</p>}
+      {!waiting && !error && allChannels.length === 0 && <p className="mt-8 text-center text-on-surface-variant">Nenhum canal encontrado.</p>}
 
       {visibleCount < allChannels.length && <div ref={sentinelRef} className="h-10" />}
         </div>
