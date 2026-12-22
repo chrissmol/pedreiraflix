@@ -308,6 +308,9 @@ export function useVideoSource({
             // picos de 3-9 s e 5% de 502 por 100 s: 6 s de folga = 6 travadas; 10 s = 2-4; 20 s = 1 (0 s parado).
             maxBufferLength: fastLive ? 8 : 30,
             maxMaxBufferLength: fastLive ? 16 : 60,
+            // Ao vivo nao se volta no tempo, mas o hls.js guarda tudo que ja passou (padrao: sem limite) ate o navegador
+            // reclamar: canal ligado o dia todo enchia a memoria da TV. VOD segue com o padrao.
+            ...(isLive ? { backBufferLength: 30 } : {}),
             liveSyncDuration: fastLive ? 6 : 16,
             liveMaxLatencyDuration: fastLive ? 14 : 48,
             manifestLoadingMaxRetry: 6,
