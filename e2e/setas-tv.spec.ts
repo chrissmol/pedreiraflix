@@ -122,6 +122,8 @@ test('TV: no fim da linha de botoes a direita nao pula para a linha de cima', as
 test('TV: o contorno do cartao focado cabe inteiro na fileira', async ({ page }) => {
   await page.goto('/movies')
   await expect(page.getByRole('heading', { name: 'Comédia' })).toBeVisible()
+  await expect.poll(() => page.locator('[data-row] [data-spatial]').count()).toBeGreaterThan(3) // o titulo da fileira aparece antes dos cartoes
+  await expect(page.getByRole('button', { name: 'Filtros' })).toBeFocused() // seta antes do foco inicial so foca o primeiro item
   await tecla(page, 'ArrowDown')
   await expect(page.locator('[data-row] [data-spatial]:focus')).toBeVisible()
   const folga = await page.evaluate(() => {

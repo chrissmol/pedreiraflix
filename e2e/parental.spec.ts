@@ -82,14 +82,13 @@ test('with an app PIN, enabling adult content asks for the PIN; a kids profile h
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByPlaceholder('0000').last().fill('1234')
   await page.getByRole('button', { name: 'Definir PIN' }).last().click()
-  // Definir o PIN tranca o app na hora: destranca para chegar ao interruptor.
-  await page.getByLabel('PIN do app', { exact: true }).fill('1234')
   await page.getByLabel('Mostrar conteúdo adulto').click()
   await page.getByLabel('PIN do app para liberar conteúdo adulto').fill('0000')
   await expect(page.getByText('PIN incorreto')).toBeVisible()
   await page.getByLabel('PIN do app para liberar conteúdo adulto').fill('1234')
   await expect(page.getByLabel('Mostrar conteúdo adulto')).toBeChecked()
   await page.goto('/movies')
+  await page.getByLabel('PIN do app', { exact: true }).fill('1234') // pagina aberta de novo: o app volta trancado
   await expect(page.getByText('Filme Adulto').first()).toBeVisible()
 })
 
