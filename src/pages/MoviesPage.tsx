@@ -12,6 +12,7 @@ import Select from '../components/Select'
 import { useMovieCatalog } from '../hooks/useCatalog'
 import type { Movie } from '../types'
 import ErrorCard from '../components/ErrorCard'
+import NoTitles from '../components/NoTitles'
 import { cleanCategoryName } from '../lib/channelGroups'
 import { movieYear } from '../lib/displayTitle'
 import { genresOf, groupByGenre } from '../lib/genres'
@@ -98,6 +99,15 @@ export default function MoviesPage() {
     return groupByGenre([{ ...g, error: null }], 0)
   }, [visibleGroups, activeCategory, activeGenre])
 
+  // Categoria escolhida que falhou no provedor: o erro dela e silencioso nas fileiras, mas aqui ela e a tela inteira.
+  const categoryError = !error && activeCategory && visibleGroups.length === 0 ? groups.find((g) => g.category.categoryId === activeCategory)?.error : null
+  const noTitles = !error && !categoryError && !loading && groups.length > 0 && visibleGroups.length === 0 && groups.every((g) => !g.loading)
+  function clearFilters() {
+    setMinRating(0)
+    setActiveYear(null)
+    setSearchParams({}, { replace: true })
+  }
+
   return (
     <div className="min-h-full pt-[calc(6rem+env(safe-area-inset-top))]">
       <div className="mb-6 flex flex-wrap items-center gap-3 px-4 sm:px-10">
@@ -110,7 +120,7 @@ export default function MoviesPage() {
             activeGenre != null && { key: 'genre', label: activeGenre, clear: () => setActiveGenre(null) },
             activeCategory != null && {
               key: 'category',
-              label: cleanCategoryName(groups.find((g) => g.category.categoryId === activeCategory)?.category.categoryName ?? ''),
+              label: cleanCategoryName(groups.find((g) => g.category.categoryId === activeCategory)?.category.categoryName ?? 'Categoria'),
               clear: () => setActiveCategory(null),
             },
           ].filter((f) => f !== false)}
@@ -162,10 +172,11 @@ export default function MoviesPage() {
       <StreamingChips groups={groups} active={activeCategory} onPick={setActiveCategory} />
       <ContinueWatchingRow kind="movie" />
 
-      {error && <ErrorCard message={error} onRetry={retry} className="mb-8" />}
+      {(error || categoryError) && <ErrorCard message={(error || categoryError)!} onRetry={retry} className="mb-8" />}
       <CatalogProgress groups={groups} label="Carregando filmes" />
       {loading && groups.length === 0 && <Row title="" loading />}
 
+      {noTitles && <NoTitles onClear={clearFilters} />}
       {streamRows ? (
         streamRows.map(({ category, items, loading: groupLoading }) => (
           <CategoryRow
