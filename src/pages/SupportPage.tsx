@@ -66,7 +66,7 @@ export default function SupportPage() {
         Algo não funcionou ou tem uma ideia? Conte aqui o que aconteceu. O nome do perfil, o usuário da conta, o aparelho e a tela em que você estava vão juntos, e a mensagem é apagada depois de 180 dias.
       </p>
       <form onSubmit={enviar} className="max-w-2xl space-y-4">
-        <div role="group" aria-label="Tipo" className="flex flex-wrap gap-2">
+        <div role="group" data-nav-group aria-label="Tipo" className="flex flex-wrap gap-2">
           {tipos.map((t) => (
             <button
               key={t}

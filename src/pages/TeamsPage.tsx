@@ -663,7 +663,7 @@ export default function TeamsPage() {
       </div>
       <p className="mb-6 text-body-md text-on-surface-variant">Os próximos jogos dos times e campeonatos que você segue e em qual canal passam.</p>
 
-      <div role="tablist" aria-label="Times e campeonatos" className="mb-6 inline-flex rounded-full bg-surface-high p-1">
+      <div role="tablist" data-nav-group aria-label="Times e campeonatos" className="mb-6 inline-flex rounded-full bg-surface-high p-1">
         {([['times', 'Times', teams.length], ['campeonatos', 'Campeonatos', comps.length]] as const).map(([id, label, n]) => (
           <button
             key={id}

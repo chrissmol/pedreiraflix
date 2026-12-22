@@ -156,6 +156,7 @@ export default function EpgGuidePage() {
               return (
                 <div key={ch.streamId} data-testid={`epg-row-${ch.streamId}`} className="flex border-b border-outline-soft/60">
                   <button
+                    data-tight
                     onClick={() => navigate(watchUrl(ch))}
                     style={{ width: CHANNEL_COL }}
                     className="sticky left-0 z-10 flex shrink-0 items-center gap-2.5 border-r border-outline-soft bg-surface-low px-3 py-3 text-left transition-colors hover:bg-surface-container"

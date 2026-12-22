@@ -311,7 +311,7 @@ export default function ProfilesPage() {
               <ProfileSettings accId={accId} profile={p} onClose={() => setSettingsId(null)} />
             ) : (
               <>
-                <button onClick={() => enterProfile(p)} className="flex flex-col items-center gap-2 rounded-2xl px-2 pb-1" aria-label={`Entrar como ${p.name}`}>
+                <button onClick={() => enterProfile(p)} className="flex flex-col items-center gap-2 -mb-1 rounded-2xl px-2 pb-1" aria-label={`Entrar como ${p.name}`}>
                   <span className="relative">
                     <span
                       className="flex h-20 w-20 items-center justify-center rounded-full text-headline-lg text-white shadow-[0_12px_28px_-10px_rgba(0,0,0,0.8)] transition-transform duration-200 group-hover:scale-105 sm:h-24 sm:w-24"
