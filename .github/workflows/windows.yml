@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src-tauri/**', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', '.github/workflows/windows.yml']
   pull_request:
     branches: [main]
-    paths: ['src-tauri/**', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', '.github/workflows/windows.yml']
 
 jobs:
   instalador:

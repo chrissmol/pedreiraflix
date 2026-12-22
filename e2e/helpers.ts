@@ -23,3 +23,8 @@ export async function seedSession(page: Page) {
     localStorage.setItem('iptv-session', JSON.stringify({ state: { credentials: creds, user, server, sessionWarning: null }, version: 0 }))
   }, MOCK)
 }
+
+// Menu ou dialogo aberto e uma entrada do historico (src/hooks/useBackClose.ts), posta e tirada um instante DEPOIS de a
+// tela mudar. Voltar, goto ou reload nesse instante cai no lugar errado ou e cancelado (ERR_ABORTED): espere a marca.
+export const comMarca = (page: Page, n = 1) => page.waitForFunction((n) => (history.state?.pfMenu ?? 0) === n, n)
+export const semMarca = (page: Page) => comMarca(page, 0)

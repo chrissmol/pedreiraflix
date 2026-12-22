@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { login } from './helpers'
+import { comMarca, login, semMarca } from './helpers'
 
 async function markCurrentProfileKids(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Conta', exact: true }).click()
@@ -42,8 +42,10 @@ async function enableAdult(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Gerenciar perfis' }).click()
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByLabel('Mostrar conteúdo adulto').click()
+  await comMarca(page)
   await page.getByRole('button', { name: 'Tenho 18 anos ou mais' }).click()
   await expect(page.getByLabel('Mostrar conteúdo adulto')).toBeChecked()
+  await semMarca(page)
 }
 
 test('adult content is hidden by default, in lists, search and direct links', async ({ page }) => {

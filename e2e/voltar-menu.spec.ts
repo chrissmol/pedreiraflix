@@ -1,10 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
-import { seedSession } from './helpers'
+import { expect, test } from '@playwright/test'
+import { comMarca, seedSession, semMarca } from './helpers'
 
 // Voltar do Android (celular e Fire TV) e do navegador: o app so recebe history.back(), sem tecla. Com menu, painel ou
 // dialogo aberto ele trocava a pagina por baixo e deixava o menu aberto em cima.
-const semMarca = (page: Page) => page.waitForFunction(() => !history.state?.pfMenu)
-const comMarca = (page: Page, n = 1) => page.waitForFunction((n) => history.state?.pfMenu === n, n)
 
 test.beforeEach(async ({ page }) => {
   await seedSession(page)
