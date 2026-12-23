@@ -2,10 +2,12 @@ name: Vigia
 
 # De hora em hora confere o site no ar, o relay, o provedor e se a main foi publicada. Falhou duas vezes seguidas: abre UMA
 # issue (label pedreira:vigia) e o GitHub avisa por e-mail; voltou ao normal: comenta e fecha a issue. Repo publico: nao gasta minutos.
+# Quem chama na hora certa e o cron da Cloudflare (scheduled() em worker/index.js, secret VIGIA_TOKEN). O agendamento do
+# GitHub atrasa horas (4 rodadas em 25 h, visto em 23/12/2026) e fica so de reserva.
 on:
   workflow_dispatch:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '53 * * * *'
 
 permissions:
   contents: read
@@ -24,4 +26,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CRON_LIGADO: ${{ secrets.VIGIA_TOKEN != '' }}
         run: bash scripts/vigia.sh
