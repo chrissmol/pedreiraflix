@@ -1,0 +1,74 @@
+name: Noturno
+
+# Todo dia de madrugada (03:17 de Sao Paulo) abre o site PUBLICADO em iPhone (WebKit), PC e TV e confere a tela de entrada
+# (scripts/noturno.mjs). So avisa se quebrar: abre UMA issue (label pedreira:noturno, o GitHub manda e-mail) e fecha sozinha
+# quando voltar ao normal. Um job so, sem shards. Repo publico: nao gasta minutos.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: noturno
+
+jobs:
+  versao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      playwright: ${{ steps.v.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "playwright=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
+  testar:
+    needs: versao
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.versao.outputs.playwright }}-noble
+      options: --ipc=host
+    outputs:
+      ok: ${{ steps.t.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: t
+        run: |
+          if node scripts/noturno.mjs | tee relatorio.txt; then echo ok=true >> "$GITHUB_OUTPUT"; else echo ok=false >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relatorio-noturno
+          path: relatorio.txt
+
+  avisar:
+    needs: testar
+    if: always() && needs.testar.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Abrir ou fechar a issue
+        run: |
+          aberta=$(gh issue list --label pedreira:noturno --state open --limit 1 --json number --jq '.[0].number // empty')
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "${{ needs.testar.outputs.ok }}" = true ]; then
+            [ -z "$aberta" ] || gh issue close "$aberta" --comment "Voltou ao normal: o teste noturno passou ($url)."
+          elif [ -z "$aberta" ]; then
+            gh label create pedreira:noturno --color B60205 --description "Aviso automatico: teste noturno do site publicado falhou" --force
+            gh issue create --title "Noturno: o site publicado falhou no teste" --label pedreira:noturno --assignee "${GH_REPO%%/*}" \
+              --body "O teste noturno (iPhone WebKit, PC e TV contra o site no ar) falhou mesmo depois de tentar de novo. Detalhes no log: $url. Esta issue fecha sozinha quando passar."
+          else
+            gh issue comment "$aberta" --body "Continua falhando: $url"
+          fi
