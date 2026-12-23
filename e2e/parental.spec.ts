@@ -170,3 +170,42 @@ test('perfil infantil: filme adulto e bloqueado mesmo com category_id numerico n
   await expect(page.getByText('Conteúdo bloqueado para este perfil')).toBeVisible()
   await expect(page.locator('video')).toHaveCount(0)
 })
+
+test('PIN do perfil: guardado em hash, e tirar o PIN ou o modo infantil pede o PIN', async ({ page }) => {
+  await login(page)
+  await page.getByRole('button', { name: 'Conta', exact: true }).click()
+  await page.getByRole('button', { name: 'Gerenciar perfis' }).click()
+  const card = page.getByTestId(/^profile-card-/).first()
+  await card.getByRole('button', { name: 'Ajustes' }).click()
+  await card.getByRole('switch').first().check() // infantil liga sem PIN
+  await card.getByPlaceholder('0000').fill('4321')
+  await card.getByRole('button', { name: 'Definir' }).click()
+  await expect(card.getByText('PIN ativo')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('iptv-profiles'))).not.toContain('4321')
+
+  // Desligar infantil: PIN errado nao desliga, certo desliga.
+  await card.getByRole('switch').first().click({ force: true })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('PIN', { exact: true }).fill('0000')
+  await expect(page.getByText('PIN incorreto')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(card.getByRole('switch').first()).toBeChecked()
+
+  // Remover o PIN tambem pede o PIN.
+  await card.getByRole('button', { name: 'Remover' }).click()
+  await page.getByRole('dialog').getByLabel('PIN', { exact: true }).fill('4321')
+  await expect(card.getByText('Sem PIN')).toBeVisible()
+})
+
+test('PIN de perfil antigo (texto) continua valendo e vira hash', async ({ page }) => {
+  await login(page)
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('iptv-profiles')!)
+    const acc = Object.values(s.state.byAccount)[0] as { profiles: { pin?: string }[] }
+    acc.profiles[0].pin = '1357'
+    localStorage.setItem('iptv-profiles', JSON.stringify(s))
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('iptv-profiles'))).toContain('p1:')
+  expect(await page.evaluate(() => localStorage.getItem('iptv-profiles'))).not.toContain('1357')
+})

@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { isTv } from '../lib/device'
 import PinPrompt from '../components/PinPrompt'
 import { forgetProfile } from '../lib/forgetProfile'
+import { checkPin, hashPin } from '../lib/pin'
 import { useAppLockStore } from '../store/appLock'
 import { type Profile, useActiveAccountId, useActiveProfile, useProfiles, useProfilesStore } from '../store/profiles'
 
@@ -30,11 +31,13 @@ function AdultSetting({ accId, profile }: { accId: string; profile: Profile }) {
     setCode(digits)
     setWrong(false)
     if (digits.length < 4) return
-    if (digits === pin) {
-      setShowAdult(accId, profile.id, true)
-      setAsking(false)
-    } else setWrong(true)
     setCode('')
+    void checkPin(digits, pin).then((ok) => {
+      if (ok) {
+        setShowAdult(accId, profile.id, true)
+        setAsking(false)
+      } else setWrong(true)
+    })
   }
 
   return (
@@ -92,10 +95,13 @@ function AdultSetting({ accId, profile }: { accId: string; profile: Profile }) {
   )
 }
 
+const APP_PIN_PROFILE = { id: 'app', name: 'PIN do app', color: '#0f7bff' } as Profile
+
 function AppPinSettings() {
   const pin = useAppLockStore((s) => s.pin)
   const setPin = useAppLockStore((s) => s.setPin)
   const [pinInput, setPinInput] = useState('')
+  const [removing, setRemoving] = useState(false)
 
   return (
     <div className="mt-6 w-full max-w-md rounded-2xl border border-outline-soft bg-surface-low p-4 text-left text-body-sm">
@@ -105,19 +111,32 @@ function AppPinSettings() {
           PIN do app {pin ? 'ativo' : 'desativado'}
         </span>
         {pin && (
-          <button onClick={() => setPin(null)} className="rounded-full px-2 py-1 text-live hover:bg-live/10">
+          <button onClick={() => setRemoving(true)} className="rounded-full px-2 py-1 text-live hover:bg-live/10">
             Remover
           </button>
         )}
       </div>
+      {removing && (
+        <PinPrompt
+          profile={APP_PIN_PROFILE}
+          pin={pin}
+          label="PIN do app para removê-lo"
+          onCancel={() => setRemoving(false)}
+          onSuccess={() => {
+            setRemoving(false)
+            setPin(null)
+          }}
+        />
+      )}
       <p className="mt-1 text-body-sm text-on-surface-variant">Pede um PIN de 4 dígitos toda vez que o app é aberto, antes de escolher o perfil.</p>
       {!pin && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (pinInput.length === 4) {
-              setPin(pinInput)
+              const digits = pinInput
               setPinInput('')
+              void hashPin(digits).then(setPin)
             }
           }}
           // Lado a lado so em tela larga de mouse (lg): no celular e na TV (960) fica empilhado, a seta para baixo vai do campo ao botao.
@@ -148,7 +167,13 @@ function ProfileSettings({ accId, profile, onClose }: { accId: string; profile: 
   const setKids = useProfilesStore((s) => s.setKids)
   const setPin = useProfilesStore((s) => s.setPin)
   const setOpenLastChannel = useProfilesStore((s) => s.setOpenLastChannel)
+  const appPin = useAppLockStore((s) => s.pin)
   const [pinInput, setPinInput] = useState('')
+  // Tirar o PIN ou o modo infantil de um perfil protegido pede o PIN dele (ou o do app, se o perfil nao tem).
+  const [guard, setGuard] = useState<(() => void) | null>(null)
+  const guardPin = profile.pin ?? appPin
+  const guarded = (action: () => void) => (guardPin ? setGuard(() => action) : action())
+  const changeKids = (next: boolean) => (next ? setKids(accId, profile.id, true) : guarded(() => setKids(accId, profile.id, false)))
 
   return (
     // Sem moldura propria: o cartao do perfil ja e a moldura, e no celular (w-40) uma segunda apertava tudo.
@@ -162,12 +187,12 @@ function ProfileSettings({ accId, profile, onClose }: { accId: string; profile: 
             type="checkbox"
             role="switch"
             checked={Boolean(profile.isKids)}
-            onChange={(e) => setKids(accId, profile.id, e.target.checked)}
+            onChange={(e) => changeKids(e.target.checked)}
             // OK do controle remoto manda Enter, que um checkbox nativo ignora (so liga com espaco).
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                setKids(accId, profile.id, !profile.isKids)
+                changeKids(!profile.isKids)
               }
             }}
             className="brand-focus peer h-6 w-11 cursor-pointer appearance-none rounded-full bg-surface-highest transition-colors checked:bg-brand-fill"
@@ -207,7 +232,7 @@ function ProfileSettings({ accId, profile, onClose }: { accId: string; profile: 
             {profile.pin ? 'PIN ativo' : 'Sem PIN'}
           </span>
           {profile.pin && (
-            <button onClick={() => setPin(accId, profile.id, null)} className="rounded-full px-2 py-1 text-live hover:bg-live/10">
+            <button onClick={() => guarded(() => setPin(accId, profile.id, null))} className="rounded-full px-2 py-1 text-live hover:bg-live/10">
               Remover
             </button>
           )}
@@ -218,8 +243,9 @@ function ProfileSettings({ accId, profile, onClose }: { accId: string; profile: 
             onSubmit={(e) => {
               e.preventDefault()
               if (pinInput.length === 4) {
-                setPin(accId, profile.id, pinInput)
+                const digits = pinInput
                 setPinInput('')
+                void hashPin(digits).then((hash) => setPin(accId, profile.id, hash))
               }
             }}
             className="flex flex-col gap-2"
@@ -242,6 +268,19 @@ function ProfileSettings({ accId, profile, onClose }: { accId: string; profile: 
       <button onClick={onClose} className="btn-secondary h-10 w-full text-body-sm">
         Fechar
       </button>
+
+      {guard && (
+        <PinPrompt
+          profile={profile}
+          pin={guardPin}
+          label={profile.pin ? `PIN do perfil ${profile.name}` : 'PIN do app'}
+          onCancel={() => setGuard(null)}
+          onSuccess={() => {
+            guard()
+            setGuard(null)
+          }}
+        />
+      )}
     </div>
   )
 }
