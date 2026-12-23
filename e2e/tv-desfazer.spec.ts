@@ -24,15 +24,21 @@ const tecla = async (page: Page, k: string, vezes = 1) => {
   }
 }
 
-test('TV Perfis: de Ajustes para o PIN e de volta, sem pular para "Adicionar perfil"', async ({ page }) => {
+test('TV Perfis: de volta do campo PIN o foco refaz o caminho da descida, sem pular para "Adicionar perfil"', async ({ page }) => {
   await page.goto('/profiles')
   await expect.poll(() => nome(page)).toBe('Entrar como demo')
-  await tecla(page, 'ArrowDown', 3)
-  expect(await nome(page)).toBe('PIN de 4 dígitos')
-  await tecla(page, 'ArrowUp')
-  expect(await nome(page)).toBe('Ajustes')
-  await tecla(page, 'ArrowUp', 2)
-  expect(await nome(page)).toBe('Entrar como demo')
+  const ida = ['Entrar como demo']
+  for (let i = 0; i < 8 && (await nome(page)) !== 'PIN de 4 dígitos'; i++) {
+    await tecla(page, 'ArrowDown')
+    ida.push(await nome(page))
+  }
+  expect(ida.at(-1)).toBe('PIN de 4 dígitos') // a quantidade de passos depende da fonte; o caminho de volta, nao
+  const volta: string[] = []
+  for (let i = 1; i < ida.length; i++) {
+    await tecla(page, 'ArrowUp')
+    volta.push(await nome(page))
+  }
+  expect(volta).toEqual(ida.slice(0, -1).reverse())
 })
 
 test('TV Busca: de "Limpar busca" para o resultado e de volta ao mesmo botao', async ({ page }) => {
