@@ -208,7 +208,8 @@ export default function EpgGuidePage() {
                                       : 'cursor-default bg-surface-low/60 text-on-surface-muted'
                                     : 'cursor-default bg-surface-container text-on-surface-variant'
                               }`}
-                              style={{ left: left + 2, width: width - 4 }}
+                              // scrollMarginLeft: a coluna de canais e sticky; sem a margem a seta da TV levava o foco para tras dela, invisivel.
+                              style={{ left: left + 2, width: width - 4, scrollMarginLeft: CHANNEL_COL }}
                             >
                               {isNow && (
                                 <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
