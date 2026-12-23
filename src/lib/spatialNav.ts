@@ -84,6 +84,13 @@ function enterGroup(group: Element, from: DOMRect, direction: 'up' | 'down' | 'l
 // em vez de cair no cartao que estiver mais perto da altura do item do menu (que mandava de volta ao topo da tela).
 let lastContent: HTMLElement | null = null
 
+// Desfazer o ultimo passo: depois de ir de A para B (ex.: baixo), a seta oposta em B volta para A, mesmo que a geometria
+// aponte outro vizinho (campo largo sobre dois cartoes, botao dentro do campo de busca, barra de cima do player). Sem isso
+// "baixo, cima" nao devolvia o foco ao mesmo lugar. O menu lateral fica de fora: la a esquerda vai a secao aberta.
+type Dir = 'up' | 'down' | 'left' | 'right'
+const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' }
+const trail: { from: HTMLElement; to: HTMLElement; dir: Dir }[] = [] // pilha: cada seta oposta desfaz um passo
+
 export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: Element | null): boolean {
   // Painel aberto (Filtros): as setas andam so dentro dele, nao pelo catalogo escondido atras.
   const modal = document.querySelector('[aria-modal="true"]')
@@ -91,6 +98,11 @@ export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: 
   const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
   const first = () => all.find((el) => el.closest('#main-content') && el.getBoundingClientRect().top >= 0) ?? all[0]
   const go = (el: HTMLElement | null | undefined) => {
+    if (el && active && !active.closest('header') && !el.closest('header')) {
+      if (trail.at(-1)?.to !== active) trail.length = 0 // o foco foi para outro lugar por fora das setas
+      trail.push({ from: active, to: el, dir: direction })
+      if (trail.length > 60) trail.shift()
+    }
     el?.focus()
     el?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
     return !!el
@@ -100,6 +112,17 @@ export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: 
   const own = active.closest(GROUP)
   if (own) remembered.set(own, active)
   const horizontal = direction === 'left' || direction === 'right'
+  const last = trail.at(-1)
+  if (last && last.to === active && last.dir === OPPOSITE[direction] && last.from !== skip && all.includes(last.from)) {
+    const a = center(active)
+    const f = center(last.from)
+    if ((horizontal ? (f.x - a.x) * (direction === 'right' ? 1 : -1) : (f.y - a.y) * (direction === 'down' ? 1 : -1)) > 4) {
+      trail.pop()
+      last.from.focus()
+      last.from.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+      return true
+    }
+  }
   // O menu lateral fica ao lado do conteudo: do conteudo so se entra nele pela esquerda (subir/descer no fim da pagina
   // nao cai no menu), dentro dele so se anda na vertical e a direita volta para onde se estava no conteudo.
   const fromContent = !!active.closest('#main-content')
@@ -114,7 +137,10 @@ export function moveFocusTv(direction: 'up' | 'down' | 'left' | 'right', skip?: 
   const seen = new Set<Element>()
   let best: Element | null = null
   let bestScore = Infinity
+  // Coluna fixa dentro de uma area rolada (canais do Guia): para a esquerda dela so resta o menu, nao os programas rolados para tras.
+  const stuck = direction === 'left' && getComputedStyle(active).position === 'sticky' ? active.parentElement?.closest('.overflow-auto') : null
   for (const el of all) {
+    if (stuck?.contains(el)) continue
     if (el === active || el === skip || el.contains(active) || active.contains(el)) continue
     const inHeader = !!el.closest('header')
     if (fromContent ? inHeader : inMenu && !inHeader) continue
