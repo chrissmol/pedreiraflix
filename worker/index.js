@@ -1155,4 +1155,15 @@ export default {
     }
     return withSecurityHeaders(await env.ASSETS.fetch(request), url.pathname)
   },
+  // Cron de wrangler.jsonc: chama a vigia (.github/workflows/vigia.yml), porque o agendamento do GitHub atrasa horas.
+  async scheduled(_event, env) {
+    if (!env.VIGIA_TOKEN) return
+    const r = await fetch('https://api.github.com/repos/chrissmol/pedreiraflix/actions/workflows/vigia.yml/dispatches', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.VIGIA_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pedreiraflix-vigia' },
+      body: JSON.stringify({ ref: 'main' }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (!r.ok) throw new Error(`vigia: GitHub respondeu ${r.status}`)
+  },
 }

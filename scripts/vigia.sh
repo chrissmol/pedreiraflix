@@ -14,6 +14,14 @@ conferir() {
       *) echo "FALHOU $wf na main - $ultimo"; ok=1 ;;
     esac
   done
+  # Token vencido ou cron parado: sem isto a vigia voltaria a rodar so de vez em quando, sem ninguem saber.
+  if [ "${CRON_LIGADO:-}" = true ]; then
+    if [ "$(gh api "repos/$GH_REPO/actions/workflows/vigia.yml/runs?event=workflow_dispatch&per_page=1&created=>=$(date -u -d '3 hours ago' +%FT%TZ)" --jq .total_count)" -gt 0 ]; then
+      echo "OK     cron da Cloudflare"
+    else
+      echo "FALHOU cron da Cloudflare nao chama a vigia ha 3 h (token VIGIA_TOKEN vencido?)"; ok=1
+    fi
+  fi
   return $ok
 }
 

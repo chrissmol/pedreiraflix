@@ -17,6 +17,8 @@
   // "Assistir junto" (/api/junto/<codigo>, worker/junto.js): uma sala por codigo. SQLite e o que o plano gratis aceita.
   "durable_objects": { "bindings": [{ "name": "JUNTO", "class_name": "SalaJunto" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaJunto"] }],
+  // De hora em hora chama a vigia do GitHub (scheduled() em worker/index.js). Precisa do secret VIGIA_TOKEN; sem ele, nada acontece.
+  "triggers": { "crons": ["23 * * * *"] },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
