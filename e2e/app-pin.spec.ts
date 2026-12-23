@@ -25,7 +25,14 @@ test('app-wide PIN locks the whole app after reload and unlocks with the right c
   await expect(page.getByRole('heading', { name: 'Quem está assistindo?' })).toBeVisible()
 
   // Removing the PIN stops asking for it.
+  // O PIN fica guardado so como hash, nunca em texto.
+  expect(await page.evaluate(() => localStorage.getItem('iptv-app-lock'))).not.toContain('1234')
   await page.getByRole('button', { name: 'Remover' }).click()
+  await page.getByRole('dialog', { name: 'PIN do app para removê-lo' }).getByLabel('PIN', { exact: true }).fill('0000')
+  await expect(page.getByText('PIN incorreto')).toBeVisible()
+  await expect(page.getByText('PIN do app ativo')).toBeVisible() // PIN errado nao remove
+  await page.getByRole('dialog', { name: 'PIN do app para removê-lo' }).getByLabel('PIN', { exact: true }).fill('1234')
+  await expect(page.getByText('PIN do app desativado')).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('PIN do app')).toHaveCount(0)
 })

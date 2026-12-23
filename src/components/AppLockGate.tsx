@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Lock } from './icons'
+import { checkPin } from '../lib/pin'
 import { useAppLockStore } from '../store/appLock'
 
 /** Full-screen PIN gate for the whole app, independent of any per-profile PIN. Asked again on every
@@ -19,11 +20,13 @@ export default function AppLockGate({ children }: { children: ReactNode }) {
     setValue(digits)
     setWrong(false)
     if (digits.length === 4) {
-      if (digits === pin) unlock()
-      else {
-        setWrong(true)
-        setValue('')
-      }
+      void checkPin(digits, pin).then((ok) => {
+        if (ok) unlock()
+        else {
+          setWrong(true)
+          setValue('')
+        }
+      })
     }
   }
 

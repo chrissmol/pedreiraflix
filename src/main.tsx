@@ -9,6 +9,7 @@ import './lib/installPrompt'
 import './hooks/useBackClose' // antes do roteador: os dois ouvem o popstate
 import { isTv } from './lib/device'
 import { installTvGuards } from './lib/spatialNav'
+import { installPinMigration } from './lib/pin'
 
 // TV: letras e espacos um pouco maiores para ver do sofa (o Tailwind e todo em rem, entao escala junto).
 if (isTv) {
@@ -23,6 +24,7 @@ import { useAuthStore } from './store/auth'
 // errors/rejections get POSTed to /api/log-error and show up in `wrangler tail`, instead of a real user's
 // crash being invisible until they happen to describe it. See lib/errorReporting.ts.
 installErrorReporting()
+installPinMigration()
 
 // Sessions from before saved accounts existed: remember them too, so a later logout doesn't lose the password.
 const { credentials } = useAuthStore.getState()

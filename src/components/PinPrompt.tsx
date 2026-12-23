@@ -1,17 +1,21 @@
 import { useRef, useState } from 'react'
 import { useDialogA11y } from '../hooks/useDialogA11y'
 import { Lock } from './icons'
+import { checkPin } from '../lib/pin'
 import type { Profile } from '../store/profiles'
 
 interface PinPromptProps {
   profile: Profile
+  /** PIN a conferir quando nao for o do perfil (ex.: o PIN do app, para tirar o modo infantil de um perfil sem PIN). */
+  pin?: string
+  label?: string
   onSuccess: () => void
   onCancel: () => void
 }
 
 /** A 4-digit PIN gate for entering a locked profile. Household-level friction (like Netflix's profile
- * lock), not real account security — the PIN itself lives in localStorage alongside everything else. */
-export default function PinPrompt({ profile, onSuccess, onCancel }: PinPromptProps) {
+ * lock), not real account security — o PIN fica guardado so como hash (lib/pin.ts). */
+export default function PinPrompt({ profile, pin, label, onSuccess, onCancel }: PinPromptProps) {
   const [value, setValue] = useState('')
   const [wrong, setWrong] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -22,11 +26,13 @@ export default function PinPrompt({ profile, onSuccess, onCancel }: PinPromptPro
     setValue(digits)
     setWrong(false)
     if (digits.length === 4) {
-      if (digits === profile.pin) onSuccess()
-      else {
-        setWrong(true)
-        setValue('')
-      }
+      void checkPin(digits, pin ?? profile.pin).then((ok) => {
+        if (ok) onSuccess()
+        else {
+          setWrong(true)
+          setValue('')
+        }
+      })
     }
   }
 
@@ -36,7 +42,7 @@ export default function PinPrompt({ profile, onSuccess, onCancel }: PinPromptPro
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`PIN do perfil ${profile.name}`}
+        aria-label={label ?? `PIN do perfil ${profile.name}`}
         onClick={(e) => e.stopPropagation()}
         className="card-panel anim-pop w-full max-w-xs p-6 text-center sm:p-8"
       >
