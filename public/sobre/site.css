@@ -63,3 +63,5 @@ h2{font-size:clamp(28px,3.6vw,42px);margin:0 0 14px;letter-spacing:-.02em}
   .nav nav a:not(.btn){display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.glow{animation:none}.btn,.card{transition:none}}
+
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--blue);color:#fff;padding:10px 16px;border-radius:8px}.skip:focus{top:8px}
