@@ -58,6 +58,8 @@ interface VideoPlayerProps {
   children?: ReactNode
 }
 
+const STALL_ERROR_MS = 30_000
+
 export default function VideoPlayer({
   src,
   isHls = true,
@@ -171,6 +173,14 @@ export default function VideoPlayer({
     const t = setTimeout(() => setShowSlowHint(true), 4000)
     return () => clearTimeout(t)
   }, [buffering])
+
+  // Spinner nunca eterno: filme/episodio que fica 30 s carregando sem andar (ex.: o pedido do trecho salvo em "Continuar
+  // assistindo" nunca volta) vira erro com "Tentar novamente" e "Voltar". Ao vivo tem as proprias tentativas.
+  useEffect(() => {
+    if (!buffering || isLive) return
+    const t = setTimeout(() => setError('O vídeo não carregou. Verifique a conexão e tente de novo.'), STALL_ERROR_MS)
+    return () => clearTimeout(t)
+  }, [buffering, isLive, downloadedPct, retryToken])
 
 
 
