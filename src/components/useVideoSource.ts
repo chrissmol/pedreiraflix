@@ -60,6 +60,19 @@ interface Params {
 
 let fullRetries = { src: '', n: 0 }
 
+// Diagnostico no cartao de erro (video que o navegador recusou): o <video> nao diz o motivo, entao mostra o codigo do erro
+// dele e o que o pedido de 1 byte devolveu (status, tipo, Content-Range). Sem isto a causa so se prova no aparelho.
+function probeDetail(res: Response | null, video: HTMLVideoElement) {
+  const h = (n: string) => res?.headers.get(n)
+  return [
+    `erro ${video.error?.code ?? '?'}`,
+    res && `http ${res.status}`,
+    h('content-type'),
+    h('content-range') && `range ${h('content-range')}`,
+    res && !h('accept-ranges') && 'sem accept-ranges',
+  ].filter(Boolean).join(' · ')
+}
+
 export function useVideoSource({
   videoRef,
   hlsRef,
@@ -194,9 +207,9 @@ export function useVideoSource({
           // Anexa o corpo do 403 ("host not allowed" = nosso Worker; outro texto = provedor/Cloudflare) para a causa aparecer no cartao.
           const msg = res.status === 403 ? `${await refusedMessage()} (${(await res.text().catch(() => '')).trim().slice(0, 80) || 'sem detalhe'})` : fallback
           if (res.status === 403) refused(msg)
-          else if (!cancelled) setError(msg)
+          else if (!cancelled) setError(msg === fallback ? `${fallback} (${probeDetail(res, video)})` : msg)
         })
-        .catch(() => !cancelled && setError(fallback))
+        .catch((e) => !cancelled && setError(`${fallback} (${probeDetail(null, video)}; sondagem: ${e?.name || 'falhou'})`))
     }
     async function attemptAutoplay() {
       // "Assistir junto" espera todo mundo carregar: quem abriu o titulo so toca quando a sala mandar.
