@@ -98,10 +98,13 @@ export class XtreamApiError extends Error {
   status?: number
   /** 'html': o provedor (ou o Cloudflare na frente dele) respondeu uma pagina em vez dos dados. */
   kind?: 'html'
-  constructor(message: string, status?: number, kind?: 'html') {
+  /** x-diag do Worker (tentativas/relay, sem usuario nem senha): aparece na tela de erro do 403 para o Chris poder mandar o print. */
+  diag?: string
+  constructor(message: string, status?: number, kind?: 'html', diag?: string) {
     super(message)
     this.status = status
     this.kind = kind
+    this.diag = diag
   }
 }
 
@@ -252,7 +255,7 @@ export class XtreamClient implements ProviderClient {
     // Diagnostico do desvio pelo relay: o x-diag (tentativas, status do relay) sai no console, sem usuario nem senha.
     if (res.status === 403 && recusaKey) recusas.set(recusaKey, Date.now() + RECUSA_MS)
     if (res.status === 403) console.warn('[xtream 403]', action ?? 'login', params.category_id ?? '', res.headers.get('x-diag') ?? 'sem x-diag')
-    if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status)
+    if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status, undefined, res.headers.get('x-diag')?.slice(0, 160) || undefined)
     const text = await res.text()
     // Bloqueio/erro do provedor ou do Cloudflare dele vem como pagina com status 200: sem isto o app falhava em
     // silencio e a tela ficava vazia (app do Windows do Christian, 09/10).

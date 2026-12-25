@@ -101,7 +101,7 @@ export function friendlyCatalogError(err: unknown): string {
     if (err.message === NOT_AVAILABLE) return NOT_AVAILABLE
     if (err.status === 429) return 'O provedor está recebendo muitos pedidos agora. Espere alguns segundos e tente de novo.'
     if (err.status && err.status >= 500) return 'O provedor está instável no momento. Tente de novo em instantes.'
-    if (err.status === 401 || err.status === 403) return 'Sessão expirada ou sem permissão. Tente entrar de novo.'
+    if (err.status === 401 || err.status === 403) return `Sessão expirada ou sem permissão. Tente entrar de novo.${err.diag ? ` (${err.diag})` : ''}`
   }
   return 'Não foi possível carregar. Confira sua internet e tente de novo.'
 }
