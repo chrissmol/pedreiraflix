@@ -121,3 +121,19 @@ test('provedor mudo (sem responder) e cortado e retentado; se persistir, 504 mar
     globalThis.setTimeout = realSetTimeout
   }
 })
+
+test('206 que ignora o fim do Range e cortado no trecho pedido', async () => {
+  stubFetch([() => new Response('0123456789', { status: 206, headers: { 'content-range': 'bytes 0-9/10', 'content-length': '10' } })])
+  const res = await ask({ headers: { range: 'bytes=0-1' } })
+  assert.equal(res.status, 206)
+  assert.equal(res.headers.get('content-range'), 'bytes 0-1/10')
+  assert.equal(res.headers.get('content-length'), '2')
+  assert.equal(await res.text(), '01')
+})
+
+test('Range em aberto e 206 correto passam intactos', async () => {
+  stubFetch([() => new Response('0123456789', { status: 206, headers: { 'content-range': 'bytes 0-9/10' } })])
+  const res = await ask({ headers: { range: 'bytes=0-' } })
+  assert.equal(res.headers.get('content-range'), 'bytes 0-9/10')
+  assert.equal(await res.text(), '0123456789')
+})
