@@ -11,12 +11,12 @@ test('catalogo com 403 em tudo: para cedo e mostra erro', async ({ page }) => {
     if (a === 'get_vod_categories') return route.fulfill({ json: cats })
     if (a === 'get_vod_streams') {
       itemCalls++
-      return route.fulfill({ status: 403, body: 'nginx' })
+      return route.fulfill({ status: 403, body: 'nginx', headers: { 'x-diag': 'direto=403;relay=403;tentativas=5' } })
     }
     return route.fulfill({ json: [] })
   })
   await page.goto('/movies')
-  await expect(page.getByText(/Sessão expirada ou sem permissão/).first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/Sessão expirada ou sem permissão.*tentativas=5/).first()).toBeVisible({ timeout: 15_000 })
   await page.waitForTimeout(1500)
   expect(itemCalls).toBeLessThan(12) // sem disjuntor+retry eram 40 x 3 = 120
 })
