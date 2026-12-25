@@ -429,6 +429,26 @@ async function stream(request, url, env) {
   }
   // Prova de que o erro veio do provedor e nao do Worker (o Worker nunca gera 52x).
   if (up.status >= 500) headers.set('x-upstream-status', String(up.status))
+  // Provedor que ignora o fim do Range e devolve o arquivo todo num 206 (visto: pedido bytes=0-0 voltou 0-2214057849/2214057850).
+  // O Safari/iOS pede bytes=0-1 e exige exatamente esse trecho; devolvemos so o que foi pedido.
+  const asked = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get('range') || '')
+  const got = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(headers.get('content-range') || '')
+  if (up.status === 206 && up.body && asked && got && Number(got[2]) > Number(asked[2])) {
+    const end = Number(asked[2])
+    let left = end - Number(got[1]) + 1
+    headers.set('content-range', `bytes ${got[1]}-${end}/${got[3]}`)
+    headers.set('content-length', String(left))
+    const cut = new TransformStream({
+      transform(chunk, ctrl) {
+        if (left <= 0) return
+        ctrl.enqueue(chunk.length > left ? chunk.subarray(0, left) : chunk)
+        left -= chunk.length
+        if (left <= 0) ctrl.terminate()
+      },
+    })
+    up.body.pipeTo(cut.writable).catch(() => {})
+    return new Response(cut.readable, { status: 206, headers })
+  }
   return new Response(up.body, { status: up.status, headers })
 }
 
