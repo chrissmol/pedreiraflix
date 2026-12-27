@@ -68,6 +68,9 @@ const RECUSA_MS = 10_000
 const recusas = new Map<string, number>() // pedido -> ate quando nao repete
 // Provedor barrou o Worker E o relay (x-diag "relay=403"): pausa todos os pedidos desse servidor, senao cada categoria repete as 5 tentativas (~25 pedidos seguidos, 27/12).
 const BLOQUEIO_MS = 30_000
+// APK/Windows: o provedor barra o IP do Worker/relay (datacenter), mas aceita o do aparelho. Tenta direto pelo HTTP nativo; se falhar, pausa 60 s e volta ao Worker.
+const DIRETO_PAUSA_MS = 60_000
+let diretoPausadoAte = 0
 const bloqueios = new Map<string, number>()
 const BACKGROUND_ACTIONS = new Set(['get_vod_streams', 'get_series', 'get_live_streams', 'get_short_epg', 'get_simple_data_table'])
 
@@ -224,6 +227,25 @@ export class XtreamClient implements ProviderClient {
     }
   }
 
+  /** Resposta do catalogo: direto do aparelho (APK/Windows) quando o provedor aceita; senao pelo Worker. */
+  private async fetchApi(query: URLSearchParams, params: Record<string, string>, action: string | null, headers: Record<string, string>): Promise<Response> {
+    if (Date.now() >= diretoPausadoAte) {
+      try {
+        const { canNativeGet, nativeGet } = await import('./nativeHttp.ts')
+        if (canNativeGet()) {
+          const { baseUrl, username, password } = this.creds
+          const url = `${baseUrl.replace(/\/+$/, '')}/player_api.php?${new URLSearchParams({ username, password, ...(action ? { action } : {}), ...params })}`
+          const r = await nativeGet(url, { 'user-agent': 'Mozilla/5.0' })
+          if (r && r.status === 200 && !/^\s*</.test(r.body)) return new Response(r.body, { status: 200, headers: { 'content-type': r.type || 'application/json' } })
+          diretoPausadoAte = Date.now() + DIRETO_PAUSA_MS
+        }
+      } catch {
+        diretoPausadoAte = Date.now() + DIRETO_PAUSA_MS
+      }
+    }
+    return fetch(`/api/xtream?${query.toString()}`, { headers })
+  }
+
   private async call<T>(action: string | null, params: Record<string, string> = {}): Promise<T> {
     // Usuario e senha vao em cabecalhos, nao na URL: a URL aparece no console, na aba Rede e em logs.
     const query = new URLSearchParams({
@@ -238,7 +260,7 @@ export class XtreamClient implements ProviderClient {
     if (recusaKey && (recusas.get(recusaKey) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403)
     const headers = { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password }
     const res = await xtreamQueue.schedule(
-      () => fetch(`/api/xtream?${query.toString()}`, { headers }),
+      () => this.fetchApi(query, params, action, headers),
       action && BACKGROUND_ACTIONS.has(action) ? 'background' : 'urgent',
       // A programacao dos canais e enfeite: com o provedor limitando, nem pede (cada pedido gasta a cota que faria
       // os canais carregarem — 10 429 seguidos so de programacao no console do Christian, 09/10).
