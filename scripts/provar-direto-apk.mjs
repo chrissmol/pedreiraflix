@@ -80,6 +80,11 @@ ok(!apiHits.some((h) => h.startsWith('/api/stream')), `nenhum /api/stream chegou
 const pedidos = await (await fetchMock('/__requests')).json()
 ok(pedidos.some((p) => p.includes('/movie/demo/demo123/1.mp4')), 'o painel recebeu o pedido do filme direto do aparelho')
 
+if (falhas.length) {
+  const log = adb('logcat', '-d', '-t', '4000')
+  console.log('--- logcat (erros e Direto) ---')
+  console.log(log.split('\n').filter((l) => /FATAL|AndroidRuntime|Direto|DiretoWebView|Capacitor.*(Error|Exception)|Process: com\.pedreiraflix|SIG|DEBUG/.test(l)).slice(-60).join('\n'))
+}
 console.log(falhas.length ? `\n${falhas.length} falha(s)` : '\nTudo certo')
 process.exit(falhas.length ? 1 : 0)
 

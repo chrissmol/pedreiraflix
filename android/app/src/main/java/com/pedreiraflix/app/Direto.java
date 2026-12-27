@@ -68,6 +68,8 @@ final class Direto {
             return buscar(inicial, req.getRequestHeaders().get("Range"));
         } catch (IOException e) {
             return erro(502, "direct fetch failed");
+        } catch (RuntimeException e) { // nunca derruba o app: a excecao aqui mataria o processo
+            return erro(500, "direct internal error: " + e);
         }
     }
 
