@@ -12,6 +12,7 @@ struct HttpReply {
   #[serde(rename = "type")]
   content_type: String,
   body: String,
+  headers: String,
 }
 
 // Diagnostico: GET feito pelo proprio PC, sem o Worker da Cloudflare (so le o comeco do corpo).
@@ -31,10 +32,11 @@ fn http_get(url: String, headers: HashMap<String, String>) -> Result<HttpReply, 
     Err(e) => return Err(e.to_string()),
   };
   let status = res.status();
+  let headers = res.headers_names().iter().filter_map(|n| res.header(n).map(|v| format!("{n}: {v}"))).collect::<Vec<_>>().join(" | ");
   let content_type = res.header("content-type").unwrap_or("").to_string();
   let mut buf = Vec::new();
   res.into_reader().take(200_000).read_to_end(&mut buf).map_err(|e| e.to_string())?;
-  Ok(HttpReply { status, content_type, body: String::from_utf8_lossy(&buf).into_owned() })
+  Ok(HttpReply { status, content_type, body: String::from_utf8_lossy(&buf).into_owned(), headers })
 }
 
 // Video direto (ver direto.rs): sobe o servidor local e registra o servidor da conta; devolve a porta e o token.

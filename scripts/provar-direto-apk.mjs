@@ -4,34 +4,15 @@
 // /api/stream chegar ao Worker. Uso (CI: .github/workflows/direto-apk.yml): node scripts/provar-direto-apk.mjs
 // Pre-requisitos: APK de teste (debug, aponta para http://localhost:5173) instalado, painel falso no ar, dist/ gerado.
 import { execFileSync } from 'node:child_process'
-import { createReadStream, existsSync, statSync } from 'node:fs'
-import http from 'node:http'
-import { extname, join } from 'node:path'
 import { _android } from 'playwright'
+import { apiHits, iniciarFalsoWorker } from './falso-worker.mjs'
 
-const ROOT = new URL('..', import.meta.url).pathname
 const PKG = 'com.pedreiraflix.app.teste'
 const MOCK = { baseUrl: 'http://10.0.2.2:8790', username: 'demo', password: 'demo123' }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', timeout: 120_000 }).trim()
 
-// "Worker" falso: o site (dist/) e 403 em toda a API, como a producao ve o provedor.
-const apiHits = []
-const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' }
-http
-  .createServer((req, res) => {
-    const u = new URL(req.url, 'http://x')
-    if (u.pathname.startsWith('/api/')) {
-      apiHits.push(`${u.pathname}${u.pathname === '/api/stream' ? '?url=' + (u.searchParams.get('url') || u.searchParams.get('p') || '') : ''}`)
-      res.writeHead(403, { 'content-type': 'text/html', 'x-diag': 'direto=403;relay=403' })
-      return res.end('<html><head><title>403 Forbidden</title></head></html>')
-    }
-    let f = join(ROOT, 'dist', u.pathname === '/' ? 'index.html' : u.pathname)
-    if (!existsSync(f) || statSync(f).isDirectory()) f = join(ROOT, 'dist/index.html')
-    res.writeHead(200, { 'content-type': tipos[extname(f)] || 'application/octet-stream' })
-    createReadStream(f).pipe(res)
-  })
-  .listen(5173, '0.0.0.0')
+iniciarFalsoWorker('0.0.0.0')
 
 // So video conta: poster e logo ainda passam pelo Worker (proxyImage), e o painel falso os serve em localhost.
 const ehVideo = (h) => h.startsWith('/api/stream?') && /\/(movie|series|live|hls|timeshift)\/|\.(m3u8|ts|mp4|vtt)\b/.test(h)

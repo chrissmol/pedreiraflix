@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', 'scripts/provar-direto-windows.mjs', 'scripts/falso-worker.mjs', '.github/workflows/windows.yml']
   pull_request:
     branches: [main]
-    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', 'scripts/provar-direto-windows.mjs', 'scripts/falso-worker.mjs', '.github/workflows/windows.yml']
 
 permissions:
   contents: write # publica o instalador numa Release (artefato do Actions e dificil de baixar)
@@ -37,6 +37,20 @@ jobs:
           node e2e/mock-xtream.mjs > mock.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/__requests >/dev/null && break; sleep 2; done
           cd src-tauri && cargo test -- --include-ignored
+      # App aberto de verdade: o .exe (WebView2) abre o site desta versao servido em https por um "Worker" falso que
+      # devolve 403 a toda a API; tem de entrar pela tela de login e tocar filme, HLS e canal ao vivo pelo servidor local.
+      - name: Prova do app do Windows aberto
+        shell: bash
+        env:
+          PEDREIRAFLIX_SITE: https://127.0.0.1:5173
+        run: |
+          curl -sf http://127.0.0.1:8790/__requests >/dev/null || { node e2e/mock-xtream.mjs > mock2.log 2>&1 & for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/__requests >/dev/null && break; sleep 2; done; }
+          npm run build
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
+          echo '{"identifier":"ci","windows":["main"],"remote":{"urls":["https://127.0.0.1:5173/*"]},"permissions":["core:default"]}' > src-tauri/capabilities/ci.json
+          npx tauri build --no-bundle --config '{"build":{"frontendDist":"https://127.0.0.1:5173"}}'
+          rm src-tauri/capabilities/ci.json
+          TLS_KEY="$RUNNER_TEMP/k.pem" TLS_CERT="$RUNNER_TEMP/c.pem" node scripts/provar-direto-windows.mjs src-tauri/target/release/pedreiraflix.exe
       - run: npx tauri build
       - uses: actions/upload-artifact@v7
         with:

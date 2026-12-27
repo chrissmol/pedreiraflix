@@ -7,6 +7,8 @@ export interface NativeReply {
   status: number
   type: string
   body: string
+  /** Cabecalhos da resposta ("nome: valor | ..."), para ver quem recusou (nginx, Cloudflare...). */
+  headers?: string
 }
 
 type TauriWindow = Window & { __TAURI_INTERNALS__?: { invoke(cmd: string, args: unknown): Promise<NativeReply> } }
@@ -19,7 +21,7 @@ export async function nativeGet(url: string, headers: Record<string, string>): P
   if (!Capacitor.isNativePlatform()) return null
   const r = await CapacitorHttp.get({ url, headers, responseType: 'text', connectTimeout: 15000, readTimeout: 20000 })
   const type = Object.entries(r.headers || {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] || ''
-  return { status: r.status, type, body: typeof r.data === 'string' ? r.data : JSON.stringify(r.data) }
+  return { status: r.status, type, body: typeof r.data === 'string' ? r.data : JSON.stringify(r.data), headers: Object.entries(r.headers || {}).map(([k, v]) => `${k}: ${v}`).join(' | ') }
 }
 
 // Video direto: o provedor devolve 403 ao Worker, mas aceita o IP do aparelho. No APK (plugin "Direto", APK novo) a
