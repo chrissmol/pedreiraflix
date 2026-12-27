@@ -19,6 +19,9 @@ const TTL_MS = 15 * 60 * 1000
 // for data that's still probably fine. Past this age it's dropped entirely — old enough that showing it
 // even briefly would be more likely to confuse than help (e.g. a whole day-old catalog).
 const STALE_MS = 24 * 60 * 60 * 1000
+// Passado STALE_MS a copia guardada so serve de reserva: se o provedor recusar (403) mostra-se o catalogo velho em vez da
+// tela de erro. Passado isto some de vez.
+const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 
 // Cada conta guarda o proprio catalogo: trocar de conta e voltar nao recarrega tudo do zero.
 // shortcut: entradas de uma conta que nunca mais e aberta so saem com "Limpar cache"/Sair; varrer o banco se pesar.
@@ -61,16 +64,16 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore
   })
 }
 
-async function readPersisted<T>(key: string): Promise<{ value: T; isStale: boolean; ts: number } | undefined> {
+async function readPersisted<T>(key: string): Promise<{ value: T; isStale: boolean; ts: number; expired: boolean } | undefined> {
   try {
     const entry = await withStore<PersistedEntry<T> | undefined>('readonly', (s) => s.get(key))
     if (!entry) return undefined
     const age = Date.now() - entry.ts
-    if (age > STALE_MS) {
+    if (age > KEEP_MS) {
       withStore('readwrite', (s) => s.delete(key)).catch(() => {})
       return undefined
     }
-    return { value: entry.value, isStale: age > TTL_MS, ts: entry.ts }
+    return { value: entry.value, isStale: age > TTL_MS, ts: entry.ts, expired: age > STALE_MS }
   } catch {
     // IndexedDB unavailable (private browsing on some browsers, disabled, etc.) — the in-memory cache
     // alone still works for the rest of this page's lifetime, it just won't survive a reload.
@@ -121,6 +124,8 @@ export async function cached<T>(rawKey: string, loader: () => Promise<T>): Promi
   // por aqui e cada uma pedia ao provedor (medido: cada categoria saia duas vezes na 1a abertura).
   const first = readPersisted<T>(key).then((persisted) => {
     if (persisted === undefined) return refresh(key, loader)
+    // Velha demais para mostrar de cara: tenta renovar e, se o provedor recusar, usa a velha em vez de dar erro.
+    if (persisted.expired) return refresh(key, loader).catch(() => persisted.value)
     inFlight.delete(key)
     // `preload` pode ter trazido a mesma entrada enquanto isso: fica a que ja esta em uso.
     if (store.has(key)) return store.get(key) as T

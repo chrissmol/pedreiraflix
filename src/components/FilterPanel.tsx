@@ -11,6 +11,8 @@ export interface ActiveFilter {
 interface FilterPanelProps {
   active: ActiveFilter[]
   children: ReactNode
+  /** Ao abrir o painel (as opcoes de ano e genero vem do catalogo inteiro). */
+  onOpen?: () => void
 }
 
 const chipClass = (on: boolean) =>
@@ -52,7 +54,7 @@ export function FilterSection({ title, children }: { title: string; children: Re
 /** Filtros do catálogo atrás de um único botão "Filtros": a tela fica só com o título, o botão e uma pílula
  * por filtro ligado (para limpar com um toque). O painel é uma gaveta de baixo no celular e um cartão
  * centralizado do `sm` para cima; as setas + OK da TV ficam presas dentro dele (ver moveFocusTv). */
-export default function FilterPanel({ active, children }: FilterPanelProps) {
+export default function FilterPanel({ active, children, onOpen }: FilterPanelProps) {
   const [open, setOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   // Uma lista de opções aberta (Ano, Categoria) fecha primeiro com o Esc/Voltar; so a seguinte fecha o painel.
@@ -63,7 +65,7 @@ export default function FilterPanel({ active, children }: FilterPanelProps) {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} className="btn-secondary h-11">
+      <button onClick={() => { setOpen(true); onOpen?.() }} aria-haspopup="dialog" aria-expanded={open} className="btn-secondary h-11">
         <Sliders className="h-4 w-4" />
         Filtros
         {active.length > 0 && (

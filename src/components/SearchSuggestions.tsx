@@ -37,10 +37,12 @@ const KIND_LABEL = { movie: 'Filme', series: 'Série', live: 'Canal' } as const
 // envio — o Enter no campo "clicava" a primeira sugestao e abria o primeiro filme em vez de mostrar os resultados.
 export default function SearchSuggestions({ query: liveQuery, recent, onNavigate, onSearch, onClearRecent }: SearchSuggestionsProps) {
   const navigate = useNavigate()
-  const movies = useMovieCatalog()
-  const series = useSeriesCatalog()
-  const live = useLiveCatalog()
   const query = useDebounced(liveQuery, 150)
+  // Sem texto (so focou a caixa) nao busca nada novo ao provedor: so mostra o que ja esta guardado.
+  const win = query.length >= 2 ? Infinity : 0
+  const movies = useMovieCatalog(win)
+  const series = useSeriesCatalog(win)
+  const live = useLiveCatalog(win)
 
   const results = useMemo<Suggestion[]>(() => {
     if (query.length < 2) return []
