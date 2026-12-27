@@ -94,7 +94,7 @@ ok(pedidos.some((p) => p.includes('/movie/demo/demo123/1.mp4')), 'o painel receb
 if (falhas.length) {
   const log = adb('logcat', '-d', '-t', '4000')
   console.log('--- pedidos que chegaram ao Worker ---')
-  console.log(apiHits.slice(0, 8).join('\n'))
+  console.log(apiHits.filter((h) => h.startsWith('/api/stream?')).join('\n') || apiHits.slice(0, 8).join('\n'))
   console.log('--- logcat (erros e Direto) ---')
   console.log(log.split('\n').filter((l) => /FATAL|AndroidRuntime|Direto|DiretoWebView|Capacitor.*(Error|Exception)|Process: com\.pedreiraflix|SIG|DEBUG/.test(l)).slice(-60).join('\n'))
 }
