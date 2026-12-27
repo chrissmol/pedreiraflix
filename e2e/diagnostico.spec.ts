@@ -143,7 +143,7 @@ test('diagnostico: login 403 testa outros user agents', async ({ page }) => {
 })
 
 // Chris (14/12): sem conseguir logar nao da para abrir o Diagnostico; o erro do login ja traz o teste de user agents.
-test('login 403 mostra o teste de user agents na propria tela', async ({ page }) => {
+test('login 403: o teste de user agents so roda ao apertar o botao', async ({ page }) => {
   await page.route(/api\/xtream/, (route) => {
     const ua = new URL(route.request().url()).searchParams.get('ua')
     return route.fulfill({ status: ua === 'vlc' ? 200 : 403, contentType: 'text/html', body: '403' })
@@ -153,5 +153,7 @@ test('login 403 mostra o teste de user agents na propria tela', async ({ page })
   await page.getByLabel('Usuário', { exact: true }).fill(MOCK.username)
   await page.getByLabel('Senha', { exact: true }).fill(MOCK.password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByText(/Teste pelo Worker/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Testar o bloqueio' }).click()
   await expect(page.getByText(/Teste pelo Worker: vlc: 200 · okhttp: 403 · chrome: 403 · vazio: 403 · navegador: 403 · semcreds: 403 · robots.txt: 403/)).toBeVisible({ timeout: 15000 })
 })
