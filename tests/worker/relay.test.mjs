@@ -83,7 +83,7 @@ test('worker: /api/relay-check mostra direto e via relay sem credenciais', async
   assert.equal(j.viaRelay.status, 401)
 })
 
-test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desiste na 5a', async () => {
+test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desiste na 3a', async () => {
   const { default: worker } = await import('../../worker/index.js')
   let relay403 = 2
   let relayCalls = 0
@@ -94,7 +94,7 @@ test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desi
   }
   const pedido = () =>
     new Request('http://app/api/xtream?base=http://drextcdn.online&path=player_api.php', {
-      headers: { 'x-xtream-username': 'u', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
+      headers: { 'x-xtream-username': `u${Math.random()}`, 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
     })
   const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' }
   const ok = await worker.fetch(pedido(), env)
@@ -105,8 +105,8 @@ test('worker: 403 pelo relay repete (IP da Vercel muda) e devolve o 200; so desi
   relay403 = 99
   const ruim = await worker.fetch(pedido(), env)
   assert.equal(ruim.status, 403)
-  assert.equal(relayCalls, 5)
-  assert.match(ruim.headers.get('x-diag'), /tentativas=5;corpo=403 Forbidden/)
+  assert.equal(relayCalls, 3)
+  assert.match(ruim.headers.get('x-diag'), /tentativas=3;corpo=403 Forbidden/)
 })
 
 test('worker: lista de dominios do relay e a mesma do relay.js', async () => {
@@ -156,4 +156,24 @@ test('relay: o prazo de 20 s vale so ate a resposta comecar, nao corta o video',
   const preso = ask('http://drexadn.online/movie/u/p/1.mp4')
   t.mock.timers.tick(20_000)
   assert.equal((await preso).status, 502)
+})
+
+test('worker: recusa geral (direto + relay 403) pausa a conta por 20 s e nao toca mais no provedor', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  const calls = []
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response('403', { status: 403 }))
+  const pedido = (action) =>
+    new Request(`http://app/api/xtream?base=http://quarvixel.online&path=player_api.php&action=${action}`, {
+      headers: { 'x-xtream-username': 'pausa', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
+    })
+  const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' }
+  const r1 = await worker.fetch(pedido('get_vod_categories'), env)
+  assert.equal(r1.status, 403)
+  assert.match(r1.headers.get('x-diag'), /tentativas=3/)
+  assert.equal(calls.length, 4) // 1 direto + 3 relay
+  calls.length = 0
+  const r2 = await worker.fetch(pedido('get_series_categories'), env)
+  assert.equal(r2.status, 403)
+  assert.match(r2.headers.get('x-diag'), /pausa=20s/)
+  assert.equal(calls.length, 0)
 })

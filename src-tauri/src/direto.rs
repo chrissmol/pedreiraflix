@@ -117,7 +117,7 @@ fn atender(mut c: TcpStream) -> std::io::Result<()> {
   };
   let q: HashMap<_, _> = u.query_pairs().into_owned().collect();
   // Token errado ou pagina de outro site (o navegador do PC alcanca 127.0.0.1): recusa.
-  if q.get("t") != Some(&e.token) || origem.as_deref().is_some_and(|o| o != SITE && !o.starts_with("http://127.0.0.1") && !o.starts_with("http://localhost")) {
+  if q.get("t") != Some(&e.token) || origem.as_deref().is_some_and(|o| o != SITE) {
     return texto(&mut c, 403, "token invalido");
   }
   let Some(inicial) = q.get("url").and_then(|x| Url::parse(x).ok()) else { return texto(&mut c, 400, "url invalida") };

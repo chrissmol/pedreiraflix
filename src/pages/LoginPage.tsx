@@ -117,6 +117,7 @@ export default function LoginPage() {
   const [pairOff, setPairOff] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [teste403, setTeste403] = useState<{ creds: { baseUrl: string; username: string; password: string }; texto?: string; busy?: boolean } | null>(null)
   const [forgetting, setForgetting] = useState<SavedAccount | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
@@ -130,23 +131,28 @@ export default function LoginPage() {
 
   async function run(id: string, action: () => Promise<void>, creds?: { baseUrl: string; username: string; password: string }) {
     setError(null)
+    setTeste403(null)
     setBusyId(id)
     try {
       await action()
       navigate('/', { replace: true })
     } catch (err) {
-      let msg = loginErrorMessage(err)
-      // 403 no login: anexa o teste com outros user agents (diagnostico do bloqueio pelo Worker; so ve quem nao consegue entrar).
-      if (creds && err instanceof XtreamApiError && err.status === 403)
-      {
-        const c = new XtreamClient(normalizeCredentials(creds))
-        msg += ` Teste pelo Worker: ${(await c.probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}.`
-        // APK e app do Windows: o mesmo login direto, sem o Worker (no navegador nao existe).
-        if (canNativeGet()) msg += ` Teste direto: ${(await c.probeDirect()).texto}.`
-      }
+      // 403 no login: sem teste automatico (eram ~12 pedidos extras ao provedor a cada falha); o teste fica no Diagnostico, por botao.
+      const msg = loginErrorMessage(err)
+      if (creds && err instanceof XtreamApiError && err.status === 403) setTeste403({ creds })
       setError(msg)
       setBusyId(null)
     }
+  }
+
+  // Teste do bloqueio (vlc/okhttp/chrome, Worker e direto no APK/Windows): so quando a pessoa aperta o botao, para nao gerar pedidos extras ao provedor a cada falha.
+  async function rodarTeste403() {
+    if (!teste403) return
+    const c = new XtreamClient(normalizeCredentials(teste403.creds))
+    setTeste403({ ...teste403, busy: true })
+    let texto = `Teste pelo Worker: ${(await c.probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}.`
+    if (canNativeGet()) texto += ` Teste direto: ${(await c.probeDirect()).texto}.`
+    setTeste403({ creds: teste403.creds, texto })
   }
 
   function handleSubmit(e: FormEvent) {
@@ -581,6 +587,12 @@ export default function LoginPage() {
         {error && (
           <p role="alert" className="mt-5 rounded-2xl border border-live/30 bg-live/10 px-4 py-3 text-body-md text-red-200">
             {error}
+            {teste403 && !teste403.texto && (
+              <button type="button" onClick={rodarTeste403} disabled={teste403.busy} className="mt-2 block underline disabled:opacity-60">
+                {teste403.busy ? 'Testando…' : 'Testar o bloqueio'}
+              </button>
+            )}
+            {teste403?.texto && <span className="mt-2 block">{teste403.texto}</span>}
           </p>
         )}
 

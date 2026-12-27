@@ -43,11 +43,12 @@ const SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data:",
-    "connect-src 'self' https://www.gstatic.com",
+    // 127.0.0.1:*: servidor de video do app do Windows (src-tauri/src/direto.rs; porta sorteada, exige token). O APK nao precisa: a WebView responde na mesma origem (Direto.java).
+    "connect-src 'self' https://www.gstatic.com http://127.0.0.1:*",
     // blob: is hls.js's own delivery mechanism (MediaSource + a blob: object URL as video.src) for every
     // .m3u8 stream — live channels always go through it, so without this every live channel hung forever
     // ("loading media... violates media-src") while direct-file VOD (mp4/ts) kept working fine.
-    "media-src 'self' blob:",
+    "media-src 'self' blob: http://127.0.0.1:*",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -151,7 +152,10 @@ let relayUrl = ''
 // Os mesmos dominios que relay/relay.js aceita (tests/worker/relay.test.mjs confere). O 403 de outro host (capa que o ibb.co
 // recusa, painel de outro provedor) nao passa pelo relay: ele recusaria sempre, e o host ficava 10 min sem carregar nada.
 const RELAY_HOSTS = /^(drextcdn|drexadn|quarvixel|trastcdn)\.online$/i
-const RELAY_TENTATIVAS = 5
+const RELAY_TENTATIVAS = 3 // 27/12: eram 5 (1 direto + 5 relay = 6 pedidos ao provedor por chamada, ~150 por abertura em recusa geral); 14/12 a 2a ja passava
+// Conta que levou 403 em TODAS as tentativas (direto + relay): por 20 s as demais chamadas dela respondem 403 sem tocar no provedor. Vale por isolate.
+const RECUSA_GERAL_MS = 20_000
+const recusaGeral = new Map()
 // Host que ja deu 403 direto: por 10 min vai direto pelo relay (poupa 1 pedido por chamada ao provedor). Vale por isolate.
 const diretoBarrado = new Map()
 
@@ -162,6 +166,12 @@ async function fetchFollowing(target, init) {
     const reach = new URL(url)
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
     const temRelay = relayUrl && url.protocol === 'http:' && RELAY_HOSTS.test(url.hostname)
+    const contaKey = temRelay ? `${url.hostname}|${url.searchParams.get('username') || url.pathname.split('/')[2] || ''}` : ''
+    if (temRelay && (recusaGeral.get(contaKey) ?? 0) > Date.now()) {
+      const pausada = new Response('403', { status: 403 })
+      viaRelay.set(pausada, { url: url.toString(), diag: 'direto=403;relay=403;tentativas=0;pausa=20s' })
+      return pausada
+    }
     const pulaDireto = temRelay && (diretoBarrado.get(url.hostname) ?? 0) > Date.now()
     let res = pulaDireto ? new Response(null, { status: 403 }) : await fetch(reach, { ...init, redirect: 'manual' })
     // 403 direto + relay configurado: o provedor barra o IP da Cloudflare, tenta de novo pelo relay (so quem e barrado paga o desvio).
@@ -184,6 +194,7 @@ async function fetchFollowing(target, init) {
         corpo = (await res.clone().text().catch(() => '')).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '').slice(0, 60)
         if (tentativas < RELAY_TENTATIVAS) res.body?.cancel()
       } while (tentativas < RELAY_TENTATIVAS)
+      if (res.status === 403) recusaGeral.set(contaKey, Date.now() + RECUSA_GERAL_MS)
       viaRelay.set(res, { url: url.toString(), diag: `direto=403;relay=${res.status};tentativas=${tentativas}${corpo ? `;corpo=${corpo}` : ''}` })
     }
     const loc = res.headers.get('location')
