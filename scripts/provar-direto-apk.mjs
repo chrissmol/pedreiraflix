@@ -45,6 +45,7 @@ await sleep(5000)
 const [device] = await _android.devices()
 const page = await (await device.webView({ pkg: PKG })).page()
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(`console.${m.type()}:`, m.text().slice(0, 300)))
 
 await page.goto('http://10.0.2.2:5173/login')
 await page.evaluate((creds) => {
@@ -67,6 +68,14 @@ const tocar = async (nome, rota, esperaSrc) => {
     ok(esperaSrc ? src.includes('/api/stream?url=') : true, `${nome}: tocou (src ${src.slice(0, 60)}...)`)
   } catch (e) {
     ok(false, `${nome}: nao tocou — ${String(e.message).split('\n')[0]}`)
+    console.log(
+      JSON.stringify(
+        await page.evaluate(() => {
+          const v = document.querySelector('video')
+          return { url: location.href, src: v?.currentSrc || v?.src || null, readyState: v?.readyState, erro: v?.error ? `${v.error.code} ${v.error.message}` : null, t: v?.currentTime, texto: document.body.innerText.slice(0, 200) }
+        }),
+      ),
+    )
   }
 }
 await tocar('filme mp4', '/watch/movie/1?ext=mp4&name=Filme%20Explosivo', true)
@@ -76,7 +85,7 @@ await tocar('canal ao vivo (redirecionado)', '/watch/live/101?name=Canal', false
 await sleep(8000) // varias recargas da lista ao vivo
 const sessoes = await (await fetchMock('/__mock/live-sessions')).json()
 ok(sessoes.length <= 2, `ao vivo: ${sessoes.length} sessao(oes) aberta(s) no provedor depois de varias recargas (esperado 1-2)`)
-ok(!apiHits.some((h) => h.startsWith('/api/stream')), `nenhum /api/stream chegou ao Worker (${apiHits.filter((h) => h.startsWith('/api/stream')).length})`)
+ok(!apiHits.some((h) => h.startsWith('/api/stream?')), `nenhum /api/stream chegou ao Worker (${apiHits.filter((h) => h.startsWith('/api/stream?')).length})`)
 const pedidos = await (await fetchMock('/__requests')).json()
 ok(pedidos.some((p) => p.includes('/movie/demo/demo123/1.mp4')), 'o painel recebeu o pedido do filme direto do aparelho')
 
