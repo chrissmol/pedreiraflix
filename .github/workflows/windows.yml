@@ -7,10 +7,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src-tauri/**', 'package-lock.json', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', '.github/workflows/windows.yml']
   pull_request:
     branches: [main]
-    paths: ['src-tauri/**', 'package-lock.json', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'package-lock.json', 'e2e/mock-xtream.mjs', '.github/workflows/windows.yml']
+
+permissions:
+  contents: write # publica o instalador numa Release (artefato do Actions e dificil de baixar)
 
 jobs:
   instalador:
@@ -27,6 +30,13 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      # Servidor de video direto (src-tauri/src/direto.rs) contra o painel falso dos testes.
+      - name: Painel falso e teste do video direto
+        shell: bash
+        run: |
+          node e2e/mock-xtream.mjs > mock.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/__requests >/dev/null && break; sleep 2; done
+          cd src-tauri && cargo test -- --include-ignored
       - run: npx tauri build
       - uses: actions/upload-artifact@v7
         with:
@@ -35,3 +45,11 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
+      # Na main (e na mao): o instalador vai para uma Release, com link direto para baixar.
+      - name: Release do instalador
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "windows-${{ github.run_number }}" --title "App Windows (build ${{ github.run_number }})" --notes "Instalador do app do Windows gerado de ${{ github.sha }}." src-tauri/target/release/bundle/nsis/*.exe src-tauri/target/release/bundle/msi/*.msi

@@ -43,12 +43,12 @@ const SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data:",
-    // 127.0.0.1:38517: proxy de video do proprio aparelho no APK e no app do Windows (ProxyLocal.java, src-tauri/src/lib.rs).
-    "connect-src 'self' https://www.gstatic.com http://127.0.0.1:38517",
+    // 127.0.0.1:*: servidor de video do app do Windows (src-tauri/src/direto.rs; porta sorteada, exige token). O APK nao precisa: a WebView responde na mesma origem (Direto.java).
+    "connect-src 'self' https://www.gstatic.com http://127.0.0.1:*",
     // blob: is hls.js's own delivery mechanism (MediaSource + a blob: object URL as video.src) for every
     // .m3u8 stream — live channels always go through it, so without this every live channel hung forever
     // ("loading media... violates media-src") while direct-file VOD (mp4/ts) kept working fine.
-    "media-src 'self' blob: http://127.0.0.1:38517",
+    "media-src 'self' blob: http://127.0.0.1:*",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

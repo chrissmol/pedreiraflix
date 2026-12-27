@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Capacitor } from '@capacitor/core'
+import { XtreamClient } from './lib/xtream'
 import './index.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
@@ -10,7 +12,6 @@ import './hooks/useBackClose' // antes do roteador: os dois ouvem o popstate
 import { isTv } from './lib/device'
 import { installTvGuards } from './lib/spatialNav'
 import { installPinMigration } from './lib/pin'
-import { startLocalProxy } from './lib/localProxy'
 
 // TV: letras e espacos um pouco maiores para ver do sofa (o Tailwind e todo em rem, entao escala junto).
 if (isTv) {
@@ -26,7 +27,6 @@ import { useAuthStore } from './store/auth'
 // crash being invisible until they happen to describe it. See lib/errorReporting.ts.
 installErrorReporting()
 installPinMigration()
-void startLocalProxy()
 
 // Sessions from before saved accounts existed: remember them too, so a later logout doesn't lose the password.
 const { credentials } = useAuthStore.getState()
@@ -56,10 +56,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
-createRoot(document.getElementById('root')!).render(
+// APK/Windows: o servidor de video direto precisa estar pronto antes da primeira tela de video (no maximo 2 s de espera).
+const emApp = Capacitor.isNativePlatform() || '__TAURI_INTERNALS__' in window
+const prontoNativo = emApp && credentials?.type === 'xtream' ? new XtreamClient(credentials).aguardarMidiaDireta(2000) : Promise.resolve()
+void prontoNativo.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
-)
+))

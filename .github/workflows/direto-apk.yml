@@ -1,0 +1,50 @@
+name: Video direto no APK
+
+# Prova, num emulador Android do GitHub, que o APK toca filme, HLS e canal ao vivo falando direto com o provedor
+# (painel falso) enquanto o "Worker" devolve 403 a tudo em /api/. Roda quando a parte nativa ou o cliente do
+# provedor muda, ou na mao.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['android/**', 'src/lib/xtream.ts', 'src/lib/nativeHttp.ts', 'scripts/provar-direto-apk.mjs', '.github/workflows/direto-apk.yml']
+
+jobs:
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+        env:
+          PEDREIRAFLIX_TEST_URL: http://localhost:5173
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Painel falso
+        run: |
+          node e2e/mock-xtream.mjs > mock.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/__requests >/dev/null && break; sleep 2; done
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            node scripts/provar-direto-apk.mjs
