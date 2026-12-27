@@ -167,7 +167,7 @@ async function fetchFollowing(target, init) {
     if (IPV4.test(reach.hostname)) reach.hostname += '.nip.io'
     const temRelay = relayUrl && url.protocol === 'http:' && RELAY_HOSTS.test(url.hostname)
     const contaKey = temRelay ? `${url.hostname}|${url.searchParams.get('username') || url.pathname.split('/')[2] || ''}` : ''
-    if (temRelay && (recusaGeral.get(contaKey) ?? 0) > Date.now()) {
+    if (temRelay && !init.semPausa && (recusaGeral.get(contaKey) ?? 0) > Date.now()) { // semPausa: o teste de diagnostico mostra o provedor de verdade
       const pausada = new Response('403', { status: 403 })
       viaRelay.set(pausada, { url: url.toString(), diag: 'direto=403;relay=403;tentativas=0;pausa=20s' })
       return pausada
@@ -269,7 +269,7 @@ async function xtream(request, url, ctx) {
     const lista = listaCache(q, target)
     guardada = lista && (await lista.get())
     if (guardada?.fresca) return guardada.resposta('hit')
-    const up = await fetchFollowing(target, { headers: q.get('ua') === 'navegador' ? DIAG_NAVEGADOR : diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
+    const up = await fetchFollowing(target, { semPausa: q.has('ua'), headers: q.get('ua') === 'navegador' ? DIAG_NAVEGADOR : diagUa == null ? UPSTREAM_HEADERS : { 'user-agent': diagUa }, signal: AbortSignal.timeout(20_000) })
     const headers = { 'content-type': up.headers.get('content-type') || 'application/json' }
     // O "espere N segundos" do provedor no 429: o app so para de pedir pelo tempo certo se ele chegar.
     const retryAfter = up.headers.get('retry-after')
