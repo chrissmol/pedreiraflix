@@ -1,5 +1,7 @@
 package com.pedreiraflix.app;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -44,11 +46,23 @@ final class Direto {
         return u.getHost().toLowerCase(Locale.ROOT) + ":" + porta;
     }
 
-    static boolean permitir(String base) {
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("direto", Context.MODE_PRIVATE);
+    }
+
+    /** Servidores de contas ja registradas valem desde o primeiro pedido depois de reabrir o app. */
+    static void carregar(Context c) {
+        permitidos.addAll(prefs(c).getStringSet("contas", new java.util.HashSet<String>()));
+    }
+
+    static boolean permitir(Context c, String base) {
         try {
             URL u = new URL(base);
             if (!u.getProtocol().startsWith("http")) return false;
-            permitidos.add(chave(u));
+            String k = chave(u);
+            permitidos.add(k);
+            Set<String> contas = new java.util.HashSet<>(prefs(c).getStringSet("contas", new java.util.HashSet<String>()));
+            if (contas.add(k)) prefs(c).edit().putStringSet("contas", contas).apply();
             return true;
         } catch (IOException e) {
             return false;

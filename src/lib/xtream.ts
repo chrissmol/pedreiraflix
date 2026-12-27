@@ -75,6 +75,20 @@ let diretoPausadoAte = 0
 // login direto passou, ou seja, o provedor aceita o IP deste aparelho; sem isso o video continua pelo Worker.
 const midiaDireta = new Map<string, string>()
 const midiaTentou = new Map<string, number>() // conta -> quando tentou (repete so apos 60 s)
+const midiaPronta = new Map<string, Promise<void>>()
+// Contas em que o provedor ja aceitou este aparelho: ao reabrir/recarregar o app o video ja sai direto no primeiro pedido.
+const ACEITAS = 'pf-direto-ok'
+const lerAceitas = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(ACEITAS) || '[]')
+  } catch {
+    return []
+  }
+}
+const gravarAceita = (key: string, ok: boolean) => {
+  const resto = lerAceitas().filter((k) => k !== key)
+  localStorage.setItem(ACEITAS, JSON.stringify(ok ? [...resto, key] : resto))
+}
 const bloqueios = new Map<string, number>()
 const BACKGROUND_ACTIONS = new Set(['get_vod_streams', 'get_series', 'get_live_streams', 'get_short_epg', 'get_simple_data_table'])
 
@@ -129,18 +143,37 @@ export class XtreamClient implements ProviderClient {
   }
 
   /** APK/Windows: liga o video direto (uma vez por conta) se o app tem o recurso e o provedor aceita este aparelho. */
-  private async prepararMidiaDireta(): Promise<void> {
+  private prepararMidiaDireta(): Promise<void> {
     const key = sidKey(this.creds)
-    if (midiaDireta.has(key) || Date.now() < (midiaTentou.get(key) ?? 0) || typeof window === 'undefined') return
+    if (midiaDireta.has(key) || typeof window === 'undefined') return midiaPronta.get(key) ?? Promise.resolve()
+    if (Date.now() < (midiaTentou.get(key) ?? 0)) return midiaPronta.get(key) ?? Promise.resolve()
     midiaTentou.set(key, Date.now() + DIRETO_PAUSA_MS)
-    try {
-      const nativo = await import('./nativeHttp.ts')
-      if (!nativo.canNativeGet()) return
-      const prefixo = await nativo.prepararMidiaDireta(this.creds.baseUrl)
-      if (prefixo && (await this.probeDirect()).ok) midiaDireta.set(key, prefixo)
-    } catch {
-      // sem recurso nativo: o video segue pelo Worker
-    }
+    const prefixoPronto = (async () => {
+      try {
+        const nativo = await import('./nativeHttp.ts')
+        if (!nativo.canNativeGet()) return null
+        const prefixo = await nativo.prepararMidiaDireta(this.creds.baseUrl)
+        // Provedor que ja aceitou este aparelho: o video sai direto desde o primeiro pedido (a prova abaixo confirma).
+        if (prefixo && lerAceitas().includes(key)) midiaDireta.set(key, prefixo)
+        return prefixo
+      } catch {
+        return null // sem recurso nativo: o video segue pelo Worker
+      }
+    })()
+    midiaPronta.set(key, prefixoPronto.then(() => undefined))
+    void prefixoPronto.then(async (prefixo) => {
+      if (!prefixo) return
+      const ok = await this.probeDirect().then((r) => r.ok, () => false)
+      if (ok) midiaDireta.set(key, prefixo)
+      else midiaDireta.delete(key)
+      gravarAceita(key, ok)
+    })
+    return midiaPronta.get(key)!
+  }
+
+  /** Espera (ate `ms`) o app nativo ficar pronto para o video direto; so a preparacao, sem esperar o provedor. */
+  aguardarMidiaDireta(ms: number): Promise<void> {
+    return Promise.race([this.prepararMidiaDireta(), new Promise<void>((ok) => setTimeout(ok, ms))])
   }
 
   /** Diagnostico: o login com a senha na URL, para o teste direto (sem o Worker) do APK e do app do Windows. */

@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Capacitor } from '@capacitor/core'
+import { XtreamClient } from './lib/xtream'
 import './index.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
@@ -54,10 +56,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
-createRoot(document.getElementById('root')!).render(
+// APK/Windows: o servidor de video direto precisa estar pronto antes da primeira tela de video (no maximo 2 s de espera).
+const emApp = Capacitor.isNativePlatform() || '__TAURI_INTERNALS__' in window
+const prontoNativo = emApp && credentials?.type === 'xtream' ? new XtreamClient(credentials).aguardarMidiaDireta(2000) : Promise.resolve()
+void prontoNativo.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
-)
+))

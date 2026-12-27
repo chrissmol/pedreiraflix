@@ -12,7 +12,7 @@ public class DiretoPlugin extends Plugin {
     @PluginMethod
     public void permitir(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("ok", Direto.permitir(call.getString("base", "")));
+        ret.put("ok", Direto.permitir(getContext(), call.getString("base", "")));
         call.resolve(ret);
     }
 }

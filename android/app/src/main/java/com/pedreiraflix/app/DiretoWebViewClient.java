@@ -10,6 +10,7 @@ import com.getcapacitor.BridgeWebViewClient;
 public class DiretoWebViewClient extends BridgeWebViewClient {
     public DiretoWebViewClient(Bridge bridge) {
         super(bridge);
+        Direto.carregar(bridge.getContext());
     }
 
     @Override
