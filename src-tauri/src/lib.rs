@@ -1,5 +1,7 @@
 // App do Windows: uma janela do WebView2 (o motor do Edge) abrindo o site publicado, como o APK faz no Android
 // (plano de apps, 08/10). Cada deploy chega no app sozinho; o instalador so muda quando a parte nativa mudar.
+pub mod direto;
+
 use std::collections::HashMap;
 use std::io::Read;
 use std::time::Duration;
@@ -35,10 +37,22 @@ fn http_get(url: String, headers: HashMap<String, String>) -> Result<HttpReply, 
   Ok(HttpReply { status, content_type, body: String::from_utf8_lossy(&buf).into_owned() })
 }
 
+// Video direto (ver direto.rs): sobe o servidor local e registra o servidor da conta; devolve a porta e o token.
+#[derive(serde::Serialize)]
+struct DiretoInfo {
+  porta: u16,
+  token: String,
+}
+
+#[tauri::command]
+fn direto_iniciar(base: String) -> Result<DiretoInfo, String> {
+  direto::iniciar(&base).map(|(porta, token)| DiretoInfo { porta, token })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
-    .invoke_handler(tauri::generate_handler![http_get])
+    .invoke_handler(tauri::generate_handler![http_get, direto_iniciar])
     .run(tauri::generate_context!())
     .expect("erro ao abrir o PedreiraFlix");
 }

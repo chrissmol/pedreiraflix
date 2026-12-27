@@ -71,6 +71,10 @@ const BLOQUEIO_MS = 30_000
 // APK/Windows: o provedor barra o IP do Worker/relay (datacenter), mas aceita o do aparelho. Tenta direto pelo HTTP nativo; se falhar, pausa 60 s e volta ao Worker.
 const DIRETO_PAUSA_MS = 60_000
 let diretoPausadoAte = 0
+// Video direto (APK/Windows novos): conta -> inicio da URL que serve o video pelo aparelho. So entra depois que o
+// login direto passou, ou seja, o provedor aceita o IP deste aparelho; sem isso o video continua pelo Worker.
+const midiaDireta = new Map<string, string>()
+const midiaTentou = new Map<string, number>() // conta -> quando tentou (repete so apos 60 s)
 const bloqueios = new Map<string, number>()
 const BACKGROUND_ACTIONS = new Set(['get_vod_streams', 'get_series', 'get_live_streams', 'get_short_epg', 'get_simple_data_table'])
 
@@ -121,6 +125,22 @@ export class XtreamClient implements ProviderClient {
 
   constructor(creds: XtreamCredentials) {
     this.creds = creds
+    void this.prepararMidiaDireta()
+  }
+
+  /** APK/Windows: liga o video direto (uma vez por conta) se o app tem o recurso e o provedor aceita este aparelho. */
+  private async prepararMidiaDireta(): Promise<void> {
+    const key = sidKey(this.creds)
+    if (midiaDireta.has(key) || Date.now() < (midiaTentou.get(key) ?? 0) || typeof window === 'undefined') return
+    midiaTentou.set(key, Date.now() + DIRETO_PAUSA_MS)
+    try {
+      const nativo = await import('./nativeHttp.ts')
+      if (!nativo.canNativeGet()) return
+      const prefixo = await nativo.prepararMidiaDireta(this.creds.baseUrl)
+      if (prefixo && (await this.probeDirect()).ok) midiaDireta.set(key, prefixo)
+    } catch {
+      // sem recurso nativo: o video segue pelo Worker
+    }
   }
 
   /** Diagnostico: o login com a senha na URL, para o teste direto (sem o Worker) do APK e do app do Windows. */
@@ -618,7 +638,9 @@ export class XtreamClient implements ProviderClient {
   }
 
   /** URL de video no proxy. `path` usa ~u/~p no lugar de usuario e senha (ex. /movie/~u/~p/1.mp4). */
-  private mediaUrl(path: string): string {
+  private mediaUrl(path: string, worker = false): string {
+    const direto = worker ? undefined : midiaDireta.get(sidKey(this.creds))
+    if (direto) return direto + encodeURIComponent(this.creds.baseUrl + path.replace('~u', this.creds.username).replace('~p', this.creds.password))
     const sid = readSids()[sidKey(this.creds)]
     if (sid) return `/api/stream?s=${sid}&p=${encodeURIComponent(path)}`
     const direct = this.creds.baseUrl + path.replace('~u', this.creds.username).replace('~p', this.creds.password)
@@ -643,6 +665,6 @@ export class XtreamClient implements ProviderClient {
   downloadUrl(kind: 'movie' | 'series', id: number | string, ext: string, filename: string): string {
     const folder = kind === 'movie' ? 'movie' : 'series'
     const safeName = `${filename}.${ext}`.replace(/[/\\]/g, '_')
-    return `${this.mediaUrl(`/${folder}/~u/~p/${id}.${ext}`)}&download=1&filename=${encodeURIComponent(safeName)}`
+    return `${this.mediaUrl(`/${folder}/~u/~p/${id}.${ext}`, true)}&download=1&filename=${encodeURIComponent(safeName)}`
   }
 }

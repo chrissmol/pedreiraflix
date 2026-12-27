@@ -16,7 +16,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BaixadorPlugin.class);
         registerPlugin(ContinuarTvPlugin.class);
         registerPlugin(VozPlugin.class);
+        registerPlugin(DiretoPlugin.class);
         super.onCreate(savedInstanceState);
+        // Video direto do aparelho ao provedor (o Worker e barrado por ele); ver Direto.java.
+        if (getBridge() != null) getBridge().setWebViewClient(new DiretoWebViewClient(getBridge()));
         // A WebView do Android TV nao se anuncia como TV no user agent e o emulador finge ter tela de toque: o app
         // avisa o site (src/lib/device.ts le "Android TV") pelo recurso leanback, que so a TV tem.
         if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) && getBridge() != null) {
