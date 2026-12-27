@@ -33,6 +33,8 @@ http
   })
   .listen(5173, '0.0.0.0')
 
+// So video conta: poster e logo ainda passam pelo Worker (proxyImage), e o painel falso os serve em localhost.
+const ehVideo = (h) => h.startsWith('/api/stream?') && /\/(movie|series|live|hls|timeshift)\/|\.(m3u8|ts|mp4|vtt)\b/.test(h)
 const falhas = []
 const ok = (cond, msg) => {
   console.log(`${cond ? 'ok   ' : 'FALHOU'} — ${msg}`)
@@ -87,7 +89,7 @@ await tocar('canal ao vivo (redirecionado)', '/watch/live/101?name=Canal', false
 await sleep(8000) // varias recargas da lista ao vivo
 const sessoes = await (await fetchMock('/__mock/live-sessions')).json()
 ok(sessoes.length <= 2, `ao vivo: ${sessoes.length} sessao(oes) aberta(s) no provedor depois de varias recargas (esperado 1-2)`)
-ok(!apiHits.some((h) => h.startsWith('/api/stream?')), `nenhum /api/stream chegou ao Worker (${apiHits.filter((h) => h.startsWith('/api/stream?')).length})`)
+ok(!apiHits.some(ehVideo), `nenhum pedido de video chegou ao Worker (${apiHits.filter(ehVideo).length})`)
 const pedidos = await (await fetchMock('/__requests')).json()
 ok(pedidos.some((p) => p.includes('/movie/demo/demo123/1.mp4')), 'o painel recebeu o pedido do filme direto do aparelho')
 
