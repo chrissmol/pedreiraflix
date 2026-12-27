@@ -16,7 +16,7 @@ test('catalogo com 403 em tudo: para cedo e mostra erro', async ({ page }) => {
     return route.fulfill({ json: [] })
   })
   await page.goto('/movies')
-  await expect(page.getByText(/Sessão expirada ou sem permissão.*tentativas=5/).first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/O provedor está barrando o servidor do PedreiraFlix agora/).first()).toBeVisible({ timeout: 15_000 })
   await page.waitForTimeout(1500)
   expect(itemCalls).toBeLessThan(12) // sem disjuntor+retry eram 40 x 3 = 120
 })

@@ -66,6 +66,9 @@ export function liveLogo(url: string | null | undefined): string | null {
 // serie, login, listas de categorias — e alguem esperando na tela, e fura a fila (ver requestQueue.ts).
 const RECUSA_MS = 10_000
 const recusas = new Map<string, number>() // pedido -> ate quando nao repete
+// Provedor barrou o Worker E o relay (x-diag "relay=403"): pausa todos os pedidos desse servidor, senao cada categoria repete as 5 tentativas (~25 pedidos seguidos, 27/12).
+const BLOQUEIO_MS = 30_000
+const bloqueios = new Map<string, number>()
 const BACKGROUND_ACTIONS = new Set(['get_vod_streams', 'get_series', 'get_live_streams', 'get_short_epg', 'get_simple_data_table'])
 
 // Codigo cifrado que substitui usuario e senha nas URLs de video (ver worker/streamSession.js). Guardado no
@@ -230,6 +233,7 @@ export class XtreamClient implements ProviderClient {
       ...params,
     })
     // Recusa (403) recente do mesmo pedido: telas diferentes pedem a mesma categoria logo apos a falha; repetir so gasta a cota do provedor.
+    if ((bloqueios.get(this.creds.baseUrl) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403, undefined, 'relay=403')
     const recusaKey = action ? `${this.creds.baseUrl}|${this.creds.username}|${query.toString()}` : null
     if (recusaKey && (recusas.get(recusaKey) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403)
     const headers = { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password }
@@ -253,6 +257,7 @@ export class XtreamClient implements ProviderClient {
     // 401 do nosso Worker ("codigo do grupo") nao e recusa do provedor: o login nao pode acusar o provedor por isso.
     if (res.status === 401 && (await res.clone().text()).includes('codigo do grupo')) throw new XtreamApiError(GROUP_CODE_MSG, 401)
     // Diagnostico do desvio pelo relay: o x-diag (tentativas, status do relay) sai no console, sem usuario nem senha.
+    if (res.status === 403 && res.headers.get('x-diag')?.includes('relay=403')) bloqueios.set(this.creds.baseUrl, Date.now() + BLOQUEIO_MS)
     if (res.status === 403 && recusaKey) recusas.set(recusaKey, Date.now() + RECUSA_MS)
     if (res.status === 403) console.warn('[xtream 403]', action ?? 'login', params.category_id ?? '', res.headers.get('x-diag') ?? 'sem x-diag')
     if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status, undefined, res.headers.get('x-diag')?.slice(0, 160) || undefined)
