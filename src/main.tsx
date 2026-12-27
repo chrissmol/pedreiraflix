@@ -10,6 +10,7 @@ import './hooks/useBackClose' // antes do roteador: os dois ouvem o popstate
 import { isTv } from './lib/device'
 import { installTvGuards } from './lib/spatialNav'
 import { installPinMigration } from './lib/pin'
+import { startLocalProxy } from './lib/localProxy'
 
 // TV: letras e espacos um pouco maiores para ver do sofa (o Tailwind e todo em rem, entao escala junto).
 if (isTv) {
@@ -25,6 +26,7 @@ import { useAuthStore } from './store/auth'
 // crash being invisible until they happen to describe it. See lib/errorReporting.ts.
 installErrorReporting()
 installPinMigration()
+void startLocalProxy()
 
 // Sessions from before saved accounts existed: remember them too, so a later logout doesn't lose the password.
 const { credentials } = useAuthStore.getState()
