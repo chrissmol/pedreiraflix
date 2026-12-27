@@ -233,7 +233,7 @@ export class XtreamClient implements ProviderClient {
       ...params,
     })
     // Recusa (403) recente do mesmo pedido: telas diferentes pedem a mesma categoria logo apos a falha; repetir so gasta a cota do provedor.
-    if ((bloqueios.get(this.creds.baseUrl) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403, undefined, 'relay=403')
+    if (action && (bloqueios.get(this.creds.baseUrl) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403, undefined, 'relay=403')
     const recusaKey = action ? `${this.creds.baseUrl}|${this.creds.username}|${query.toString()}` : null
     if (recusaKey && (recusas.get(recusaKey) ?? 0) > Date.now()) throw new XtreamApiError('Xtream request failed: 403', 403)
     const headers = { 'x-xtream-username': this.creds.username, 'x-xtream-password': this.creds.password }
