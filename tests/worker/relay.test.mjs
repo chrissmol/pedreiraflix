@@ -177,3 +177,21 @@ test('worker: recusa geral (direto + relay 403) pausa a conta por 20 s e nao toc
   assert.match(r2.headers.get('x-diag'), /pausa=20s/)
   assert.equal(calls.length, 0)
 })
+
+test('worker: o teste de diagnostico (?ua=) ignora a pausa da conta e fala com o provedor', async () => {
+  const { default: worker } = await import('../../worker/index.js')
+  const calls = []
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response('403', { status: 403 }))
+  const pedido = (extra = '') =>
+    new Request(`http://app/api/xtream?base=http://trastcdn.online&path=player_api.php${extra}`, {
+      headers: { 'x-xtream-username': 'diag', 'x-xtream-password': 'p', 'cf-connecting-ip': String(Math.random()) },
+    })
+  const env = { RELAY_URL: 'https://r.exemplo.vercel.app/api/relay' }
+  await worker.fetch(pedido(), env) // tudo 403: abre a pausa
+  calls.length = 0
+  assert.match((await worker.fetch(pedido(), env)).headers.get('x-diag'), /pausa=20s/)
+  assert.equal(calls.length, 0)
+  const d = await worker.fetch(pedido('&ua=vlc'), env)
+  assert.doesNotMatch(d.headers.get('x-diag') || '', /pausa/)
+  assert.ok(calls.length > 0)
+})
