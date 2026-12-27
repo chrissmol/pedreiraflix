@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import CatalogProgress from '../components/CatalogProgress'
 import CategoryRow from '../components/CategoryRow'
@@ -9,7 +9,8 @@ import PosterGrid from '../components/PosterGrid'
 import RatingFilter from '../components/RatingFilter'
 import Row from '../components/Row'
 import Select from '../components/Select'
-import { useMovieCatalog } from '../hooks/useCatalog'
+import { FIRST_CATEGORIES, useMovieCatalog } from '../hooks/useCatalog'
+import LoadMoreSentinel from '../components/LoadMoreSentinel'
 import type { Movie } from '../types'
 import ErrorCard from '../components/ErrorCard'
 import NoTitles from '../components/NoTitles'
@@ -35,13 +36,14 @@ function sortMovies(items: Movie[], sort: SortKey): Movie[] {
 const ROW_LIMIT = 40
 
 export default function MoviesPage() {
-  const { groups: providerGroups, loading, error, retry } = useMovieCatalog()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeCategory = searchParams.get('category')
+  const catalog = useMovieCatalog(FIRST_CATEGORIES, activeCategory)
+  const { groups: providerGroups, loading, error, retry } = catalog
   // Navega por gênero quando a lista do provedor traz o gênero; senão fica nas categorias dele.
   const groups = useGenreGroups(providerGroups, 'movie')
-  const [searchParams, setSearchParams] = useSearchParams()
   // A categoria mora na URL: o "Ver tudo" das fileiras desta mesma pagina so troca o ?category= (sem remontar a
   // pagina), e ler isso uma vez na montagem fazia o link nao abrir nada (Suporte, 21/10). Voltar sai da grade.
-  const activeCategory = searchParams.get('category')
   const setActiveCategory = (id: string | null) => setSearchParams(id ? { category: id } : {}, { replace: true })
   const activeGenre = searchParams.get('genre')
   const setActiveGenre = (g: string | null) => {
@@ -53,6 +55,12 @@ export default function MoviesPage() {
   const [activeYear, setActiveYear] = useState<number | null>(null)
   const [minRating, setMinRating] = useState(0)
   const [sort, setSort] = useState<SortKey>('default')
+  // Filtro, ordem e genero olham o catalogo inteiro; categoria do provedor so precisa dela mesma (ja pedida acima).
+  const needsAll = (activeCategory != null && !providerGroups.some((g) => g.category.categoryId === activeCategory)) || !!activeGenre || !!activeYear || minRating > 0 || sort !== 'default'
+  const { loadAll } = catalog
+  useEffect(() => {
+    if (needsAll) loadAll()
+  }, [needsAll, loadAll])
 
   // Kept as separate (category, items, loading) tuples rather than one spread `{...g, items: sorted}`
   // object per group: with the default sort, `sortMovies` returns `g.items` completely untouched, so a
@@ -113,6 +121,7 @@ export default function MoviesPage() {
       <div className="mb-6 flex flex-wrap items-center gap-3 px-4 sm:px-10">
         <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Filmes</h1>
         <FilterPanel
+          onOpen={loadAll}
           active={[
             sort !== 'default' && { key: 'sort', label: SORT_LABELS[sort], clear: () => setSort('default') },
             minRating > 0 && { key: 'rating', label: `★ ${minRating}+`, clear: () => setMinRating(0) },
@@ -208,6 +217,7 @@ export default function MoviesPage() {
           />
         ))
       )}
+      <LoadMoreSentinel groups={catalog.groups} hasMore={catalog.hasMore} loadMore={catalog.loadMore} />
     </div>
   )
 }

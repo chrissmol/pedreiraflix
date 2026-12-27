@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import CatalogProgress from '../components/CatalogProgress'
 import FilterPanel, { ChipGroup, FilterSection } from '../components/FilterPanel'
@@ -9,7 +9,8 @@ import PosterGrid from '../components/PosterGrid'
 import RatingFilter from '../components/RatingFilter'
 import Row from '../components/Row'
 import Select from '../components/Select'
-import { useSeriesCatalog } from '../hooks/useCatalog'
+import { FIRST_CATEGORIES, useSeriesCatalog } from '../hooks/useCatalog'
+import LoadMoreSentinel from '../components/LoadMoreSentinel'
 import { cleanCategoryName } from '../lib/channelGroups'
 import { genresOf, groupByGenre } from '../lib/genres'
 import { useGenreGroups } from '../hooks/useGenreGroups'
@@ -59,13 +60,14 @@ function extractYears(items: SeriesItem[]): number[] {
 const ROW_LIMIT = 40
 
 export default function SeriesPage() {
-  const { groups: providerGroups, loading, error, retry } = useSeriesCatalog()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeCategory = searchParams.get('category')
+  const catalog = useSeriesCatalog(FIRST_CATEGORIES, activeCategory)
+  const { groups: providerGroups, loading, error, retry } = catalog
   // Navega por gênero quando a lista do provedor traz o gênero; senão fica nas categorias dele.
   const groups = useGenreGroups(providerGroups, 'series')
-  const [searchParams, setSearchParams] = useSearchParams()
   // A categoria mora na URL: o "Ver tudo" das fileiras desta mesma pagina so troca o ?category= (sem remontar a
   // pagina), e ler isso uma vez na montagem fazia o link nao abrir nada (Suporte, 21/10). Voltar sai da grade.
-  const activeCategory = searchParams.get('category')
   const setActiveCategory = (id: string | null) => setSearchParams(id ? { category: id } : {}, { replace: true })
   const activeGenre = searchParams.get('genre')
   const setActiveGenre = (g: string | null) => {
@@ -77,6 +79,12 @@ export default function SeriesPage() {
   const [activeYear, setActiveYear] = useState<number | null>(null)
   const [minRating, setMinRating] = useState(0)
   const [sort, setSort] = useState<SortKey>('default')
+  // Filtro, ordem e genero olham o catalogo inteiro; categoria do provedor so precisa dela mesma (ja pedida acima).
+  const needsAll = (activeCategory != null && !providerGroups.some((g) => g.category.categoryId === activeCategory)) || !!activeGenre || !!activeYear || minRating > 0 || sort !== 'default'
+  const { loadAll } = catalog
+  useEffect(() => {
+    if (needsAll) loadAll()
+  }, [needsAll, loadAll])
 
   const allGenres = useMemo(() => extractGenres(groups.flatMap((g) => g.items)), [groups])
   const allYears = useMemo(() => extractYears(groups.flatMap((g) => g.items)), [groups])
@@ -122,6 +130,7 @@ export default function SeriesPage() {
       <div className="mb-6 flex flex-wrap items-center gap-3 px-4 sm:px-10">
         <h1 className="font-display text-headline-md text-white sm:text-headline-lg">Séries</h1>
         <FilterPanel
+          onOpen={loadAll}
           active={[
             sort !== 'default' && { key: 'sort', label: SORT_LABELS[sort], clear: () => setSort('default') },
             minRating > 0 && { key: 'rating', label: `★ ${minRating}+`, clear: () => setMinRating(0) },
@@ -211,6 +220,7 @@ export default function SeriesPage() {
           />
         ))
       )}
+      <LoadMoreSentinel groups={catalog.groups} hasMore={catalog.hasMore} loadMore={catalog.loadMore} />
     </div>
   )
 }

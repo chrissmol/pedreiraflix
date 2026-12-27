@@ -14,7 +14,7 @@ import { Shuffle } from '../components/icons'
 import PosterCard from '../components/PosterCard'
 import Row from '../components/Row'
 import TrendingRow from '../components/TrendingRow'
-import { flattenGroups, useMovieCatalog, useSeriesCatalog } from '../hooks/useCatalog'
+import { FIRST_CATEGORIES, flattenGroups, useMovieCatalog, useSeriesCatalog } from '../hooks/useCatalog'
 import { favoritesFor, progressFor, useLibraryStore } from '../store/library'
 import { useActiveProfileId } from '../store/profiles'
 import type { Movie, SeriesItem } from '../types'
@@ -46,8 +46,8 @@ function pickFeatured(movies: Movie[], series: SeriesItem[]): (Movie | SeriesIte
 }
 
 export default function HomePage() {
-  const movies = useMovieCatalog()
-  const series = useSeriesCatalog()
+  const movies = useMovieCatalog(FIRST_CATEGORIES)
+  const series = useSeriesCatalog(FIRST_CATEGORIES)
   const navigate = useNavigate()
   const profileId = useActiveProfileId()
   const favoritesRecord = useLibraryStore((s) => s.favorites)

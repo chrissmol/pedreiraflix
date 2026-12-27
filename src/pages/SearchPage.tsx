@@ -75,9 +75,11 @@ export default function SearchPage() {
     navigate(path)
   }
 
-  const movies = useMovieCatalog()
-  const series = useSeriesCatalog()
-  const live = useLiveCatalog()
+  // Texto digitado procura no catalogo inteiro; sem texto so mostra o que ja esta guardado (a fileira "Em alta" traz a sua janela).
+  const win = query.length >= 2 ? Infinity : 0
+  const movies = useMovieCatalog(win)
+  const series = useSeriesCatalog(win)
+  const live = useLiveCatalog(win)
 
   // Mesma regra das sugestoes do cabecalho: nome por relevancia, depois o que so bate pela categoria.
   const results = useMemo(() => {

@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PosterCard from './PosterCard'
 import Row from './Row'
-import { useMovieCatalog, useSeriesCatalog } from '../hooks/useCatalog'
+import { FIRST_CATEGORIES, useMovieCatalog, useSeriesCatalog } from '../hooks/useCatalog'
 import { findInCatalog, trendingTitles } from '../lib/sugestoes'
 
 /** "Em alta esta semana" no Inicio: a lista de tendencias do TMDB, so com o que existe no catalogo deste perfil,
  * intercalando filme e serie. Nada achado: a fileira nem aparece. Nao pede nada ao provedor. */
 export default function TrendingRow() {
   const navigate = useNavigate()
-  const movies = useMovieCatalog()
-  const series = useSeriesCatalog()
+  // Mesma janela do Inicio e da Busca vazia: as mesmas chaves, entao nao gera pedido a mais.
+  const movies = useMovieCatalog(FIRST_CATEGORIES)
+  const series = useSeriesCatalog(FIRST_CATEGORIES)
   const [titles, setTitles] = useState<{ movie: string[]; tv: string[] }>({ movie: [], tv: [] })
   useEffect(() => {
     let cancelled = false

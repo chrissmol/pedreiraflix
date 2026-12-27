@@ -15,6 +15,8 @@ export interface CategoryGroup<T> {
   items: T[]
   loading: boolean
   error: string | null
+  /** Fora da janela pedida (ver `window`): nada foi buscado, entra quando a tela rolar ate o fim ou procurar. */
+  idle?: boolean
 }
 
 interface CategorizedCatalogState<T> {
@@ -24,7 +26,20 @@ interface CategorizedCatalogState<T> {
   error: string | null
 }
 
-export type CatalogState<T> = CategorizedCatalogState<T> & { retry: () => void }
+export type CatalogState<T> = CategorizedCatalogState<T> & {
+  retry: () => void
+  /** Ha categorias ainda nao buscadas. */
+  hasMore: boolean
+  /** Busca mais uma leva de categorias (rolagem). */
+  loadMore: () => void
+  /** Busca todas (uma busca por texto ou um filtro precisam do catalogo inteiro). */
+  loadAll: () => void
+}
+
+/** Quantas categorias cada tela busca ao abrir; as outras so quando a tela precisa. Antes todas saiam ao abrir (dezenas de
+ * pedidos por tipo) e o provedor recusa rajadas com 403. Quem ja esta guardado no aparelho aparece sem pedido nenhum. */
+export const FIRST_CATEGORIES = 6
+const MORE_CATEGORIES = 6
 
 // As primeiras fileiras aparecem logo; depois disso cada atualizacao refaz genero e versoes de tudo que ja chegou, e na
 // TV fraca uma a cada 250 ms ocupava o aparelho o carregamento inteiro (medido: 11 s de tela travada no Inicio).
@@ -139,6 +154,8 @@ function useCategorizedCatalog<T>(
   hideAdultCategories: boolean,
   hiddenCategories: string[] | undefined,
   categoryOrder: string[] | undefined,
+  windowSize: number,
+  include: string | null,
 ): CatalogState<T> {
   const [state, setState] = useState<CategorizedCatalogState<T>>(
     () => (client && fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder)) || LOADING,
@@ -146,6 +163,10 @@ function useCategorizedCatalog<T>(
   const requestId = useRef(0)
   const [attempt, setAttempt] = useState(0)
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  const [extra, setExtra] = useState(0)
+  const loadMore = useCallback(() => setExtra((n) => n + MORE_CATEGORIES), [])
+  const loadAll = useCallback(() => setExtra(Infinity), [])
+  const want = windowSize + extra
 
   useEffect(() => {
     if (!client) return
@@ -158,7 +179,14 @@ function useCategorizedCatalog<T>(
     Promise.all([cached(`${kind}:categories`, () => withRetry(() => loadCategories(client))), preload(`${kind}:items:`)])
       .then(([allCategories]) => {
         if (cancelled || myRequest !== requestId.current) return
-        const start = fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder, allCategories)!
+        const first = fromMemory<T>(kind, hideAdultCategories, hiddenCategories, categoryOrder, allCategories)!
+        // Fora da janela e sem nada guardado: nao busca, fica parada (idle) e nao conta como "carregando".
+        const wanted = new Set(first.categories.slice(0, want).map((c) => c.categoryId))
+        if (include) wanted.add(include)
+        const start = {
+          ...first,
+          groups: first.groups.map((g) => (g.loading && !wanted.has(g.category.categoryId) ? { ...g, loading: false, idle: true } : g)),
+        }
         setState(start)
         const inMemory = new Map(start.groups.filter((g) => !g.loading).map((g) => [g.category.categoryId, g.items]))
 
@@ -189,7 +217,7 @@ function useCategorizedCatalog<T>(
         let okCount = 0
         let blockedStreak = 0
         let tripped: string | null = null
-        const tasks = start.categories.map((category) => async () => {
+        const tasks = start.categories.filter((c) => wanted.has(c.categoryId)).map((category) => async () => {
           if (tripped) {
             update(category.categoryId, { loading: false, error: tripped })
             return
@@ -207,7 +235,8 @@ function useCategorizedCatalog<T>(
             if (cancelled || myRequest !== requestId.current) return
             const msg = friendlyCatalogError(err)
             update(category.categoryId, { loading: false, error: msg })
-            if (err instanceof XtreamApiError && err.status === 403 && ++blockedStreak >= 4 && okCount === 0) tripped = msg
+            // Recusa geral (o relay tambem tomou 403) para na hora; 403 solto precisa de 2 seguidos sem nenhuma categoria ok.
+            if (err instanceof XtreamApiError && err.status === 403 && okCount === 0 && (err.diag?.includes('relay=403') || ++blockedStreak >= 2)) tripped = msg
           }
         })
 
@@ -220,8 +249,8 @@ function useCategorizedCatalog<T>(
           // Todas as categorias falharam: sem isto a tela ficava vazia, sem dizer nada (erro por categoria e silencioso
           // de proposito, mas todas juntas e um erro de verdade).
           setState((s) =>
-            s.groups.length > 0 && s.groups.every((g) => g.error && g.items.length === 0)
-              ? { ...s, error: s.groups[0].error }
+            s.groups.some((g) => !g.idle) && s.groups.every((g) => g.idle || (g.error && g.items.length === 0))
+              ? { ...s, error: s.groups.find((g) => g.error)!.error }
               : s,
           )
         })
@@ -239,37 +268,39 @@ function useCategorizedCatalog<T>(
     return () => {
       cancelled = true
     }
-  }, [kind, client, loadCategories, loadItemsForCategory, hideAdultCategories, hiddenCategories, categoryOrder, attempt])
+  }, [kind, client, loadCategories, loadItemsForCategory, hideAdultCategories, hiddenCategories, categoryOrder, attempt, want, include])
 
   const groups = useMemo(() => stableGroups(kind, state.groups), [kind, state.groups])
-  return { ...state, groups, retry }
+  // Com erro numa categoria nao oferece mais: pedir mais so repetiria a recusa do provedor.
+  const hasMore = useMemo(() => groups.some((g) => g.idle) && !groups.some((g) => g.error), [groups])
+  return { ...state, groups, retry, hasMore, loadMore, loadAll }
 }
 
-export function useLiveCatalog() {
+export function useLiveCatalog(windowSize = Infinity, include: string | null = null) {
   const client = useXtream()
   const profile = useActiveProfile()
   const hideAdult = useHideAdult()
   const loadCategories = useCallback((c: ProviderClient) => c.getLiveCategories(), [])
   const loadItems = useCallback((c: ProviderClient, categoryId: string) => c.getLiveStreams(categoryId), [])
-  return useCategorizedCatalog<LiveChannel>('live', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder)
+  return useCategorizedCatalog<LiveChannel>('live', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder, windowSize, include)
 }
 
-export function useMovieCatalog() {
+export function useMovieCatalog(windowSize = Infinity, include: string | null = null) {
   const client = useXtream()
   const profile = useActiveProfile()
   const hideAdult = useHideAdult()
   const loadCategories = useCallback((c: ProviderClient) => c.getVodCategories(), [])
   const loadItems = useCallback((c: ProviderClient, categoryId: string) => c.getVodStreams(categoryId), [])
-  return useCategorizedCatalog<Movie>('movie', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder)
+  return useCategorizedCatalog<Movie>('movie', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder, windowSize, include)
 }
 
-export function useSeriesCatalog() {
+export function useSeriesCatalog(windowSize = Infinity, include: string | null = null) {
   const client = useXtream()
   const profile = useActiveProfile()
   const hideAdult = useHideAdult()
   const loadCategories = useCallback((c: ProviderClient) => c.getSeriesCategories(), [])
   const loadItems = useCallback((c: ProviderClient, categoryId: string) => c.getSeries(categoryId), [])
-  return useCategorizedCatalog<SeriesItem>('series', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder)
+  return useCategorizedCatalog<SeriesItem>('series', client, loadCategories, loadItems, hideAdult, profile?.hiddenCategories, profile?.categoryOrder, windowSize, include)
 }
 
 /** Flattens every loaded item across all category groups, deduped by id. Useful for search/home rails. Inclui as
