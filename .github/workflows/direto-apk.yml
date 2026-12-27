@@ -27,7 +27,7 @@ jobs:
       - run: npm run build
       - run: npx cap sync android
         env:
-          PEDREIRAFLIX_TEST_URL: http://10.0.2.2:5173
+          PEDREIRAFLIX_TEST_URL: http://localhost:5173
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
       - name: KVM

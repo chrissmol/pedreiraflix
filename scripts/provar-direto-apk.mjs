@@ -2,7 +2,7 @@
 // e o painel falso (e2e/mock-xtream.mjs, porta 8790) responde so ao aparelho. O app tem de entrar, abrir o catalogo
 // e TOCAR filme, filme em HLS (lista mestra + audio) e canal ao vivo (com redirecionamento), sem nenhum pedido
 // /api/stream chegar ao Worker. Uso (CI: .github/workflows/direto-apk.yml): node scripts/provar-direto-apk.mjs
-// Pre-requisitos: APK de teste (debug, aponta para http://10.0.2.2:5173) instalado, painel falso no ar, dist/ gerado.
+// Pre-requisitos: APK de teste (debug, aponta para http://localhost:5173) instalado, painel falso no ar, dist/ gerado.
 import { execFileSync } from 'node:child_process'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import http from 'node:http'
@@ -39,6 +39,8 @@ const ok = (cond, msg) => {
   if (!cond) falhas.push(msg)
 }
 
+// localhost (nao 10.0.2.2) para a pagina ser contexto seguro: sem isso crypto.randomUUID some e o app cai na tela de erro.
+adb('reverse', 'tcp:5173', 'tcp:5173')
 adb('shell', 'am', 'force-stop', PKG)
 adb('shell', 'am', 'start', '-W', '-n', `${PKG}/com.pedreiraflix.app.MainActivity`)
 await sleep(5000)
@@ -47,7 +49,7 @@ const page = await (await device.webView({ pkg: PKG })).page()
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(`console.${m.type()}:`, m.text().slice(0, 300)))
 
-await page.goto('http://10.0.2.2:5173/login')
+await page.goto('http://localhost:5173/login')
 await page.evaluate((creds) => {
   const user = { username: creds.username, status: 'Active', expDate: null, isTrial: false, activeConnections: '0', maxConnections: '2' }
   const server = { url: 'localhost', serverName: 'Mock Panel', timezone: 'America/Sao_Paulo' }
@@ -55,12 +57,12 @@ await page.evaluate((creds) => {
 }, MOCK)
 
 // Catalogo direto (so o HTTP nativo alcanca o painel: o Worker falso responde 403).
-await page.goto('http://10.0.2.2:5173/movies')
+await page.goto('http://localhost:5173/movies')
 await page.getByText('Filme Explosivo').first().waitFor({ timeout: 60_000 })
 ok(true, 'catalogo abre direto no painel (Worker em 403)')
 
 const tocar = async (nome, rota, esperaSrc) => {
-  await page.goto(`http://10.0.2.2:5173${rota}`)
+  await page.goto(`http://localhost:5173${rota}`)
   try {
     await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 2, null, { timeout: 60_000 })
     const src = await page.evaluate(() => document.querySelector('video')?.currentSrc || '')
