@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ContinuarTvPlugin.class);
         registerPlugin(VozPlugin.class);
         super.onCreate(savedInstanceState);
+        // Video e catalogo saem pelo IP do aparelho (o provedor barra o do Worker): proxy so em loopback, ver ProxyLocal.
+        ProxyLocal.iniciar();
         // A WebView do Android TV nao se anuncia como TV no user agent e o emulador finge ter tela de toque: o app
         // avisa o site (src/lib/device.ts le "Android TV") pelo recurso leanback, que so a TV tem.
         if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) && getBridge() != null) {
@@ -41,6 +43,12 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onDestroy() {
+        ProxyLocal.parar();
+        super.onDestroy();
     }
 
     // App ja aberto (singleTask): o item da fileira chega aqui e o site navega na hora.

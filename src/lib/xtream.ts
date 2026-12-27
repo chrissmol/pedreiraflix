@@ -1,5 +1,6 @@
 import type { ProviderClient } from './provider'
 import { xtreamQueue } from './requestQueue.ts'
+import { localProxyAtivo, localProxyUrl } from './localProxy.ts'
 import type {
   Category,
   Episode,
@@ -619,6 +620,8 @@ export class XtreamClient implements ProviderClient {
 
   /** URL de video no proxy. `path` usa ~u/~p no lugar de usuario e senha (ex. /movie/~u/~p/1.mp4). */
   private mediaUrl(path: string): string {
+    // APK/Windows: o video sai pelo IP do aparelho (o provedor barra o do Worker), via proxy em 127.0.0.1.
+    if (localProxyAtivo()) return localProxyUrl(this.creds.baseUrl + path.replace('~u', this.creds.username).replace('~p', this.creds.password))
     const sid = readSids()[sidKey(this.creds)]
     if (sid) return `/api/stream?s=${sid}&p=${encodeURIComponent(path)}`
     const direct = this.creds.baseUrl + path.replace('~u', this.creds.username).replace('~p', this.creds.password)
