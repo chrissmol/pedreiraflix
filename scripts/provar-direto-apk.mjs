@@ -46,6 +46,7 @@ const [device] = await _android.devices()
 const page = await (await device.webView({ pkg: PKG })).page()
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
 
+await page.goto('http://10.0.2.2:5173/login')
 await page.evaluate((creds) => {
   const user = { username: creds.username, status: 'Active', expDate: null, isTrial: false, activeConnections: '0', maxConnections: '2' }
   const server = { url: 'localhost', serverName: 'Mock Panel', timezone: 'America/Sao_Paulo' }
