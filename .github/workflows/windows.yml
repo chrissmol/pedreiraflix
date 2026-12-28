@@ -48,7 +48,9 @@ jobs:
           npm run build
           MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
           echo '{"identifier":"ci","windows":["main"],"remote":{"urls":["https://127.0.0.1:5173/*"]},"permissions":["core:default"]}' > src-tauri/capabilities/ci.json
-          npx tauri build --no-bundle --config '{"build":{"frontendDist":"https://127.0.0.1:5173"}}'
+          # Mesma janela de producao (inclusive as flags do WebView2), so com a porta de depuracao, o certificado de teste e o site local.
+          node -e "const c=require('./src-tauri/tauri.conf.json');c.build.frontendDist='https://127.0.0.1:5173';c.app.windows[0].additionalBrowserArgs+=' --remote-debugging-port=9222 --ignore-certificate-errors --ip-address-space-overrides=127.0.0.1:5173=public';require('fs').writeFileSync(process.env.RUNNER_TEMP+'/ci-tauri.json',JSON.stringify(c))"
+          npx tauri build --no-bundle --config "$RUNNER_TEMP/ci-tauri.json"
           rm src-tauri/capabilities/ci.json
           TLS_KEY="$RUNNER_TEMP/k.pem" TLS_CERT="$RUNNER_TEMP/c.pem" node scripts/provar-direto-windows.mjs src-tauri/target/release/pedreiraflix.exe
       - run: npx tauri build

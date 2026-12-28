@@ -24,10 +24,8 @@ const mock = (path) => fetch(`http://127.0.0.1:8790${path}`)
 const csp = (await fetch('https://pedreiraflix.chrisouzamol.workers.dev/')).headers.get('content-security-policy')
 ok(!!csp && csp.includes('http://127.0.0.1:*'), 'CSP de producao libera 127.0.0.1')
 iniciarFalsoWorker('127.0.0.1', { tls: { key: process.env.TLS_KEY, cert: process.env.TLS_CERT }, csp })
-// Mesmas flags do tauri.conf.json (LNA/PNA) mais a porta de depuracao para o teste dirigir a janela.
-// ip-address-space-overrides: faz o site de teste contar como "publico" (como o do Cloudflare), para valer a regra de rede local do Chromium.
-const flags = '--remote-debugging-port=9222 --ignore-certificate-errors --ip-address-space-overrides=127.0.0.1:5173=public --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests'
-const app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: flags }, stdio: 'inherit' })
+// As flags vem do tauri.conf.json de teste montado pelo workflow (a variavel de ambiente nao se soma a elas).
+const app = spawn(exe, [], { stdio: 'inherit' })
 app.on('error', (e) => console.log('erro ao abrir o app:', e.message))
 app.on('exit', (c) => console.log('app saiu com codigo', c))
 
