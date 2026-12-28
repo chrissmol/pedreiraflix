@@ -46,7 +46,7 @@ jobs:
         run: |
           curl -sf http://127.0.0.1:8790/__requests >/dev/null || { node e2e/mock-xtream.mjs > mock2.log 2>&1 & for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/__requests >/dev/null && break; sleep 2; done; }
           npm run build
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
+          MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
           echo '{"identifier":"ci","windows":["main"],"remote":{"urls":["https://127.0.0.1:5173/*"]},"permissions":["core:default"]}' > src-tauri/capabilities/ci.json
           npx tauri build --no-bundle --config '{"build":{"frontendDist":"https://127.0.0.1:5173"}}'
           rm src-tauri/capabilities/ci.json
