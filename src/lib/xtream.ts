@@ -71,6 +71,8 @@ const BLOQUEIO_MS = 30_000
 // APK/Windows: o provedor barra o IP do Worker/relay (datacenter), mas aceita o do aparelho. Tenta direto pelo HTTP nativo; se falhar, pausa 60 s e volta ao Worker.
 const DIRETO_PAUSA_MS = 60_000
 let diretoPausadoAte = 0
+// O que a rota direta respondeu por ultimo (aparece no erro de login e no teste): o app do Windows mostrou 403 sem dizer se tentou o direto.
+let diretoUltimo = 'nao tentado'
 // Video direto (APK/Windows novos): conta -> inicio da URL que serve o video pelo aparelho. So entra depois que o
 // login direto passou, ou seja, o provedor aceita o IP deste aparelho; sem isso o video continua pelo Worker.
 const midiaDireta = new Map<string, string>()
@@ -124,6 +126,8 @@ export class XtreamApiError extends Error {
   kind?: 'html'
   /** x-diag do Worker (tentativas/relay, sem usuario nem senha): aparece na tela de erro do 403 para o Chris poder mandar o print. */
   diag?: string
+  /** Qual rota falhou e com que codigo ("direto: HTTP 403 · Worker: HTTP 403"), para a tela de erro nao acusar so o Worker. */
+  rota?: string
   constructor(message: string, status?: number, kind?: 'html', diag?: string) {
     super(message)
     this.status = status
@@ -183,12 +187,18 @@ export class XtreamClient implements ProviderClient {
   }
 
   /** Diagnostico: login direto pelo aparelho (APK/Windows), sem o Worker. Fora deles: sem resultado. */
-  async probeDirect(): Promise<{ ok: boolean; texto: string }> {
+  async probeDirect(chrome = false): Promise<{ ok: boolean; texto: string }> {
     const started = performance.now()
     try {
       // import tardio: so o diagnostico precisa do plugin do Capacitor (os testes unitarios carregam este arquivo no Node).
       const { nativeGet } = await import('./nativeHttp.ts')
-      const r = await nativeGet(this.directLoginUrl(), { 'user-agent': 'Mozilla/5.0' })
+      const r = await nativeGet(
+        this.directLoginUrl(),
+        // chrome: o mesmo pedido que o navegador faz (UA, Accept, idioma); sem isso so o UA "Mozilla/5.0" vai.
+        chrome
+          ? { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36', accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8', 'upgrade-insecure-requests': '1' }
+          : { 'user-agent': 'Mozilla/5.0' },
+      )
       if (!r) return { ok: false, texto: 'sem HTTP nativo' }
       let ok = false
       try {
@@ -197,7 +207,7 @@ export class XtreamClient implements ProviderClient {
         // corpo que nao e JSON: ok continua false
       }
       const corpo = r.status !== 200 ? ` · CORPO: ${r.body.replace(/\s+/g, ' ').slice(0, 120)}` : ''
-      return { ok, texto: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${Math.round(performance.now() - started)} ms · ${r.body.length} bytes${corpo}` }
+      return { ok, texto: `HTTP ${r.status} · ${r.type.split(';')[0] || 'sem tipo'} · ${Math.round(performance.now() - started)} ms · ${r.body.length} bytes${corpo}${r.headers ? ` · CABECALHOS: ${r.headers.slice(0, 300)}` : ''}` }
     } catch (err) {
       return { ok: false, texto: `falhou: ${err instanceof Error ? err.message : String(err)}` }
     }
@@ -289,13 +299,19 @@ export class XtreamClient implements ProviderClient {
           const { baseUrl, username, password } = this.creds
           const url = `${baseUrl.replace(/\/+$/, '')}/player_api.php?${new URLSearchParams({ username, password, ...(action ? { action } : {}), ...params })}`
           const r = await nativeGet(url, { 'user-agent': 'Mozilla/5.0' })
-          if (r && r.status === 200 && !/^\s*</.test(r.body)) return new Response(r.body, { status: 200, headers: { 'content-type': r.type || 'application/json' } })
+          if (r && r.status === 200 && !/^\s*</.test(r.body)) {
+            diretoUltimo = 'ok'
+            return new Response(r.body, { status: 200, headers: { 'content-type': r.type || 'application/json' } })
+          }
+          diretoUltimo = r ? (r.status === 200 ? 'pagina HTML no lugar dos dados' : `HTTP ${r.status}`) : 'sem HTTP nativo'
           diretoPausadoAte = Date.now() + DIRETO_PAUSA_MS
-        }
-      } catch {
+        } else diretoUltimo = 'so no APK e no app do Windows'
+      } catch (e) {
+        // App sem o comando (instalador/APK antigo) cai aqui: a mensagem diz qual.
+        diretoUltimo = `falhou (${String(e instanceof Error ? e.message : e).slice(0, 80)})`
         diretoPausadoAte = Date.now() + DIRETO_PAUSA_MS
       }
-    }
+    } else diretoUltimo = `pausado 60 s (antes: ${diretoUltimo})`
     return fetch(`/api/xtream?${query.toString()}`, { headers })
   }
 
@@ -335,7 +351,11 @@ export class XtreamClient implements ProviderClient {
     if (res.status === 403 && res.headers.get('x-diag')?.includes('relay=403')) bloqueios.set(this.creds.baseUrl, Date.now() + BLOQUEIO_MS)
     if (res.status === 403 && recusaKey) recusas.set(recusaKey, Date.now() + RECUSA_MS)
     if (res.status === 403) console.warn('[xtream 403]', action ?? 'login', params.category_id ?? '', res.headers.get('x-diag') ?? 'sem x-diag')
-    if (!res.ok) throw new XtreamApiError(`Xtream request failed: ${res.status}`, res.status, undefined, res.headers.get('x-diag')?.slice(0, 160) || undefined)
+    if (!res.ok) {
+      const e = new XtreamApiError(`Xtream request failed: ${res.status}`, res.status, undefined, res.headers.get('x-diag')?.slice(0, 160) || undefined)
+      e.rota = `direto: ${diretoUltimo} · Worker: HTTP ${res.status}`
+      throw e
+    }
     const text = await res.text()
     // Bloqueio/erro do provedor ou do Cloudflare dele vem como pagina com status 200: sem isto o app falhava em
     // silencio e a tela ficava vazia (app do Windows do Christian, 09/10).

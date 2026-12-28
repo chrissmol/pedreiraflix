@@ -12,7 +12,11 @@ use url::Url;
 
 const MAX_REDIRECTS: usize = 6;
 const MAX_LISTA: u64 = 5_000_000;
-const SITE: &str = "https://pedreiraflix.chrisouzamol.workers.dev";
+// PEDREIRAFLIX_SITE: so a prova do CI (scripts/provar-direto-windows.mjs) serve o site em outro endereco.
+const SITE: &str = match option_env!("PEDREIRAFLIX_SITE") {
+  Some(s) => s,
+  None => "https://pedreiraflix.chrisouzamol.workers.dev",
+};
 
 struct Estado {
   porta: u16,

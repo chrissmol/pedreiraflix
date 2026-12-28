@@ -68,7 +68,7 @@ const methods: { id: LoginMethod; label: string; short: string; icon: ReactNode 
 function loginErrorMessage(err: unknown): string {
   if (err instanceof XtreamApiError && err.message === GROUP_CODE_MSG) return err.message
   if (err instanceof XtreamApiError && err.status) {
-    if (err.status === 401 || err.status === 403) return `O provedor recusou o acesso (HTTP ${err.status}). Confira usuário, senha e servidor.`
+    if (err.status === 401 || err.status === 403) return `O provedor recusou o acesso (HTTP ${err.status}). Confira usuário, senha e servidor.${err.rota ? ` [${err.rota}]` : ''}`
     if (err.status === 429) return 'O provedor está recebendo muitos pedidos. Espere alguns segundos e tente de novo.'
     if (err.status >= 500) return 'Não foi possível falar com o provedor agora. Ele pode estar fora do ar; tente de novo em instantes.'
     if (/^Xtream request failed/.test(err.message)) return 'Não foi possível conectar ao provedor. Confira o endereço do servidor.'
@@ -151,7 +151,7 @@ export default function LoginPage() {
     const c = new XtreamClient(normalizeCredentials(teste403.creds))
     setTeste403({ ...teste403, busy: true })
     let texto = `Teste pelo Worker: ${(await c.probeUserAgents().catch(() => ({ texto: 'falhou' }))).texto}.`
-    if (canNativeGet()) texto += ` Teste direto: ${(await c.probeDirect()).texto}.`
+    if (canNativeGet()) texto += ` Teste direto: ${(await c.probeDirect()).texto}. Direto com cabeçalhos de Chrome: ${(await c.probeDirect(true)).texto}.`
     setTeste403({ creds: teste403.creds, texto })
   }
 
