@@ -27,7 +27,8 @@ iniciarFalsoWorker('127.0.0.1', { tls: { key: process.env.TLS_KEY, cert: process
 // Mesmas flags do tauri.conf.json (LNA/PNA) mais a porta de depuracao para o teste dirigir a janela.
 // ip-address-space-overrides: faz o site de teste contar como "publico" (como o do Cloudflare), para valer a regra de rede local do Chromium.
 const flags = '--remote-debugging-port=9222 --ignore-certificate-errors --ip-address-space-overrides=127.0.0.1:5173=public --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests'
-const app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: flags }, stdio: 'ignore' })
+const app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: flags }, stdio: 'inherit' })
+app.on('error', (e) => console.log('erro ao abrir o app:', e.message))
 app.on('exit', (c) => console.log('app saiu com codigo', c))
 
 let browser
@@ -40,6 +41,14 @@ for (let i = 0; i < 60 && !browser; i++) {
 }
 if (!browser) {
   console.log('FALHOU — nao conectou ao WebView2 do app')
+  const { execSync } = await import('node:child_process')
+  for (const c of ['netstat -ano | findstr LISTENING | findstr "9222 5173"', 'tasklist | findstr /i "pedreiraflix msedgewebview2"']) {
+    try {
+      console.log(`> ${c}\n${execSync(c, { shell: 'cmd.exe' }).toString()}`)
+    } catch (e) {
+      console.log(`> ${c}\n(sem saida)`)
+    }
+  }
   process.exit(1)
 }
 let page
